@@ -37,10 +37,10 @@ Usage: $(basename "$0") [OPTIONS]
 Non-interactive deployment script for easy-xray.
 
 Run directly without cloning:
-  bash <(curl -fsSL https://raw.githubusercontent.com/sbolhasani/quick-vless/refs/heads/main/install.sh) --domain manage.example.com
+  bash <(curl -fsSL https://raw.githubusercontent.com/hamidmayeli/quick-vless/refs/heads/main/install.sh) --domain manage.example.com
 
 Run from a branch (pass the same branch to --branch so every file comes from it):
-  bash <(curl -fsSL https://raw.githubusercontent.com/sbolhasani/quick-vless/refs/heads/BRANCH/install.sh) --domain manage.example.com --branch BRANCH
+  bash <(curl -fsSL https://raw.githubusercontent.com/hamidmayeli/quick-vless/refs/heads/BRANCH/install.sh) --domain manage.example.com --branch BRANCH
 
 Required:
   --domain DOMAIN           Management UI domain (e.g. manage.example.com)
@@ -69,9 +69,9 @@ Optional:
   --branch NAME             Git branch to download every deployment file from
                             (default: the branch checked out in a clone, else
                             the branch of the last install, else main)
-  --image-tag TAG           Tag of the ghcr.io/sbolhasani/quick-vless app image
-                            (default: latest, built from main). E.g. pr-17
-                            for the image a pull request build published
+  --image-tag TAG           App image tag (default: latest, built from main).
+                            Set IMAGE_ROOT in the environment to override the
+                            registry/namespace of both project images.
   --jwt-secret SECRET       JWT signing secret
                             (default: openssl rand -hex 32)
   --xray-private-key KEY    Xray Reality private key (pair with --xray-public-key)
@@ -148,6 +148,7 @@ PARAM_VLESS_ENC_PRIVATE_KEY=""
 PARAM_VLESS_ENC_PUBLIC_KEY=""
 PARAM_BRANCH=""
 PARAM_IMAGE_TAG=""
+PARAM_IMAGE_ROOT="${IMAGE_ROOT:-}"
 PARAM_DEPLOY_DIR=""
 PARAM_SKIP_PULL=false
 PARAM_UPGRADE=false
@@ -295,6 +296,20 @@ load_env_if_present() {
   [[ -z "$PARAM_VLESS_ENC_PUBLIC_KEY"  ]] && PARAM_VLESS_ENC_PUBLIC_KEY="$(_env_val XRAY_VLESS_ENC_PUBLIC_KEY)"
   [[ -z "$PARAM_BRANCH"            ]] && PARAM_BRANCH="$(_env_val INSTALL_BRANCH)"
   [[ -z "$PARAM_IMAGE_TAG"         ]] && PARAM_IMAGE_TAG="$(_env_val APP_IMAGE_TAG)"
+  [[ -z "$PARAM_IMAGE_ROOT"        ]] && PARAM_IMAGE_ROOT="$(_env_val IMAGE_ROOT)"
+  # Migrate the two image overrides introduced by earlier routing drafts.
+  if [[ -z "$PARAM_IMAGE_ROOT" ]]; then
+    local old_app old_caddy
+    old_app="$(_env_val APP_IMAGE)"
+    old_caddy="$(_env_val CADDY_IMAGE)"
+    if [[ -n "$old_app" || -n "$old_caddy" ]]; then
+      if [[ "$old_app" == */quick-vless && "$old_caddy" == "${old_app%/quick-vless}/quick-vless-caddy" ]]; then
+        PARAM_IMAGE_ROOT="${old_app%/quick-vless}"
+      else
+        die "Set IMAGE_ROOT explicitly: the old image overrides do not share a root."
+      fi
+    fi
+  fi
   # SNI and fingerprint: only load if they haven't been overridden and the file has them
   local _sni; _sni="$(_env_val XRAY_SNI)"
   local _fp;  _fp="$(_env_val XRAY_FINGERPRINT)"
@@ -344,16 +359,19 @@ fi
 # ------------------------------------------------------------
 [[ -n "$PARAM_BRANCH"    ]] || PARAM_BRANCH="main"
 [[ -n "$PARAM_IMAGE_TAG" ]] || PARAM_IMAGE_TAG="latest"
+[[ -n "$PARAM_IMAGE_ROOT" ]] || PARAM_IMAGE_ROOT="hamidmayeli"
+[[ "$PARAM_IMAGE_ROOT" =~ ^[a-z0-9][a-z0-9._:/-]*$ && "$PARAM_IMAGE_ROOT" != */ && "$PARAM_IMAGE_ROOT" != *//* ]] \
+  || die "IMAGE_ROOT must be a registry/namespace without a trailing slash."
 
 # EASY_XRAY_RAW_ROOT overrides where branches are read from, e.g. file:///path/to/branches when testing.
-RAW_ROOT="${EASY_XRAY_RAW_ROOT:-https://raw.githubusercontent.com/sbolhasani/quick-vless/refs/heads}"
+RAW_ROOT="${EASY_XRAY_RAW_ROOT:-https://raw.githubusercontent.com/hamidmayeli/quick-vless/refs/heads}"
 GITHUB_RAW="$RAW_ROOT/$PARAM_BRANCH/deployables"
 
 info "Branch     : $PARAM_BRANCH"
-info "App image  : ghcr.io/sbolhasani/quick-vless:$PARAM_IMAGE_TAG"
+info "App image  : $PARAM_IMAGE_ROOT/quick-vless:$PARAM_IMAGE_TAG"
 if [[ "$PARAM_BRANCH" != "main" && "$PARAM_IMAGE_TAG" == "latest" ]]; then
   warn "Deployment files come from branch '$PARAM_BRANCH', but the app image is 'latest' (built from main)."
-  warn "  If the branch changes the app, pass --image-tag with the image built from it (e.g. pr-17)."
+  warn "  If the branch changes the app, pass --image-tag with an image built from it."
 fi
 
 # ------------------------------------------------------------
@@ -727,6 +745,7 @@ XRAY_XHTTP_ID=${PARAM_XHTTP_ID}
 XRAY_VLESS_ENC_PRIVATE_KEY=${PARAM_VLESS_ENC_PRIVATE_KEY}
 XRAY_VLESS_ENC_PUBLIC_KEY=${PARAM_VLESS_ENC_PUBLIC_KEY}
 INSTALL_BRANCH=${PARAM_BRANCH}
+IMAGE_ROOT=${PARAM_IMAGE_ROOT}
 APP_IMAGE_TAG=${PARAM_IMAGE_TAG}
 EOF
 
@@ -1271,5 +1290,5 @@ fi
 if [[ "$PARAM_BRANCH" != "main" || "$PARAM_IMAGE_TAG" != "latest" ]]; then
   echo "  Installed from branch ${PARAM_BRANCH} with app image tag ${PARAM_IMAGE_TAG}"
 fi
-echo "  Documentation: https://github.com/sbolhasani/quick-vless/blob/${PARAM_BRANCH}/docs/hosting.md"
+echo "  Documentation: https://github.com/hamidmayeli/quick-vless/blob/${PARAM_BRANCH}/docs/hosting.md"
 echo "============================================================"

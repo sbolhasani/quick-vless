@@ -24,7 +24,7 @@ services:
   # Profiles and the runtime config are mounted at the same paths as in the xray
   # container, so certificate paths inside a profile resolve the same in both.
   app:
-    image: ${APP_IMAGE:-ghcr.io/sbolhasani/quick-vless}:${APP_IMAGE_TAG:-latest}
+    image: ${IMAGE_ROOT:-hamidmayeli}/quick-vless:${APP_IMAGE_TAG:-latest}
     restart: unless-stopped
     networks:
       - vpn
@@ -56,7 +56,7 @@ services:
   # Port 443: routes by SNI — management domain → app, everything else → xray.
   # Port 80:  ACME HTTP-01 challenges + redirect to HTTPS.
   caddy:
-    image: ${CADDY_IMAGE:-ghcr.io/sbolhasani/quick-vless-caddy}:latest
+    image: ${IMAGE_ROOT:-hamidmayeli}/quick-vless-caddy:latest
     restart: unless-stopped
     networks:
       - vpn
