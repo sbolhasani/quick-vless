@@ -47,11 +47,12 @@ public static class XrayRuntimeConfigBuilder
     }
 
     /// <summary>Hash of the config without its clients: it only changes when Xray needs a restart.</summary>
-    public static string StructureHash(JsonObject runtimeConfig, string profileName)
+    public static string StructureHash(JsonObject runtimeConfig, string profileName, bool liveRouting = false)
     {
         var copy = (JsonObject)runtimeConfig.DeepClone();
         foreach (var inbound in VlessInbounds(copy))
             GetOrAddObject(inbound, "settings")["clients"] = new JsonArray();
+        if (liveRouting && copy["routing"] is JsonObject routing) routing.Remove("rules");
         var bytes = Encoding.UTF8.GetBytes(profileName + "\n" + copy.ToJsonString());
         return Convert.ToHexStringLower(SHA256.HashData(bytes));
     }

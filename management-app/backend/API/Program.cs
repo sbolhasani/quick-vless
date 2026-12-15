@@ -25,6 +25,8 @@ builder.Services.AddOpenApi();
 
 // Storage
 builder.Services.AddSingleton<UserRepository>();
+builder.Services.AddSingleton<RoutingProfileRepository>();
+builder.Services.AddSingleton<RoutingLiveClient>();
 builder.Services.AddSingleton<AdminRepository>();
 builder.Services.AddSingleton<UsageRepository>();
 builder.Services.AddSingleton<RetiredSecrets>();

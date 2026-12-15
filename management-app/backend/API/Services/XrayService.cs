@@ -15,6 +15,8 @@ public interface IXrayClient
     Task<bool> AddUserAsync(User user, string tag, string flow);
     Task<bool> RemoveUserAsync(string userId, string secret, string tag);
 
+    Task<bool> AddRoutingUserAsync(User user, string tag, string flow) => Task.FromResult(false);
+
     /// <summary>True when Xray's API answers. Does not reset the usage counters.</summary>
     Task<bool> ProbeAsync();
 }
@@ -42,14 +44,17 @@ public sealed partial class XrayService : IXrayClient, IDisposable
         _handlerClient = new HandlerService.HandlerServiceClient(_channel);
     }
 
-    public async Task<bool> AddUserAsync(User user, string tag, string flow)
+    public Task<bool> AddUserAsync(User user, string tag, string flow) => AddUserCoreAsync(user, tag, flow, false);
+    public Task<bool> AddRoutingUserAsync(User user, string tag, string flow) => AddUserCoreAsync(user, tag, flow, true);
+
+    private async Task<bool> AddUserCoreAsync(User user, string tag, string flow, bool routing)
     {
         try
         {
             var account = new Account { Id = user.Secret, Flow = flow };
             var protoUser = new global::Xray.Common.Protocol.User
             {
-                Email = user.Secret,
+                Email = Xray.XrayUserIdentity.Encode(user, routing),
                 Account = new TypedMessage
                 {
                     Type = "xray.proxy.vless.Account",
@@ -71,16 +76,16 @@ public sealed partial class XrayService : IXrayClient, IDisposable
         catch (Grpc.Core.RpcException ex) when (AlreadyExists().IsMatch(ex.Status.Detail))
         {
             _logger.LogDebug("User {Id} is already on inbound {Tag}", user.Id, tag);
-            return true;
+            return !routing;
         }
         catch (Grpc.Core.RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.Unavailable)
         {
             _logger.LogWarning("Xray gRPC unavailable — AddUser skipped for user {Id}", user.Id);
             return false;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _logger.LogError(ex, "AddUser gRPC call failed for user {Id} on inbound {Tag}", user.Id, tag);
+            _logger.LogError("AddUser gRPC call failed for user {Id} on inbound {Tag}", user.Id, tag);
             return false;
         }
     }
@@ -111,9 +116,9 @@ public sealed partial class XrayService : IXrayClient, IDisposable
             _logger.LogWarning("Xray gRPC unavailable — RemoveUser skipped for user {Id}", userId);
             return false;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _logger.LogError(ex, "RemoveUser gRPC call failed for user {Id} on inbound {Tag}", userId, tag);
+            _logger.LogError("RemoveUser gRPC call failed for user {Id} on inbound {Tag}", userId, tag);
             return false;
         }
     }

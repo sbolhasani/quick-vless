@@ -1,0 +1,3 @@
+# Runtime draft
+
+Uses the pinned xray CLI adrules (default replacement) which compiles the JSON to the native typed gRPC request, and lsrules for ordered tag/outbound verification. This avoids duplicating the Core router schema. The activation gate is intentionally closed. Startup currently refuses unresolved journal/active state rather than silently rebuilding unrestricted rules; automated recovery, actual route verification, strict user mutation transaction and startup activation are not implemented yet. Do not enable Xray:RoutingEnabled. CLI JSON casing and candidate reload must be verified against the real binary. Journal contains credentials via the prior config; keep it in the protected runtime directory. No successful end-to-end execution claimed.

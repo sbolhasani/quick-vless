@@ -16,7 +16,7 @@ public sealed record ActivationResult(
 /// Owns the config Xray runs and every change to it. Profile switches and user changes share one lock,
 /// so a user change is applied either entirely before or entirely after a switch.
 /// </summary>
-public sealed class XrayRuntime(
+public sealed partial class XrayRuntime(
     XrayOptions options,
     XrayProfileCatalog catalog,
     UserRepository users,
@@ -24,7 +24,9 @@ public sealed class XrayRuntime(
     IXrayClient xray,
     IXrayConfigTester tester,
     IXrayRestartMonitor restartMonitor,
-    ILogger<XrayRuntime> logger)
+    ILogger<XrayRuntime> logger,
+    RoutingProfileRepository? routingProfiles = null,
+    RoutingLiveClient? routingLive = null)
 {
     private readonly SemaphoreSlim _lock = new(1, 1);
     private int _activating;
@@ -58,6 +60,17 @@ public sealed class XrayRuntime(
         await _lock.WaitAsync(ct);
         try
         {
+            if (File.Exists(RoutingJournalPath))
+            {
+                SetError("Unresolved routing transaction; operator recovery required.");
+                return;
+            }
+            if (options.RoutingEnabled || File.Exists(RoutingActivePath))
+            {
+                // No silent downgrade and no automatic activation before integration readiness.
+                SetError("Routing deployment has not passed its activation gate.");
+                return;
+            }
             if (options.IsProfileMode) await InitializeProfileModeLocked(ct);
             else await InitializeLegacyModeLocked();
 
@@ -73,6 +86,8 @@ public sealed class XrayRuntime(
 
     public async Task<ActivationResult> ActivateAsync(string name, CancellationToken ct = default)
     {
+        if (options.RoutingEnabled || File.Exists(RoutingActivePath) || File.Exists(RoutingJournalPath))
+            return new ActivationResult(ActivationStatus.Invalid, Message: "Routing activation or recovery is pending.");
         if (!options.IsProfileMode)
             return new ActivationResult(ActivationStatus.LegacyMode, Message: "Profiles are not enabled. Run install.sh --upgrade to enable them.");
         if (Interlocked.CompareExchange(ref _activating, 1, 0) != 0)
@@ -244,6 +259,8 @@ public sealed class XrayRuntime(
         await _lock.WaitAsync();
         try
         {
+            if (options.RoutingEnabled || File.Exists(RoutingActivePath) || File.Exists(RoutingJournalPath))
+                throw new InvalidOperationException("Routing activation or recovery is pending.");
             // The file first, so a restarting Xray still picks the change up.
             await RewriteClientsLocked();
             await applyToXray();
