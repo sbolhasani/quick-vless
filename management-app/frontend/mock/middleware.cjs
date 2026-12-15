@@ -1,3 +1,14 @@
+const { randomUUID } = require('node:crypto')
+let routingProfiles = [{ id: 'default', name: 'Default', mode: 'disabled', destinations: { domains: [], ips: [], countries: [], categories: [] }, always_block: [] }]
+const assignments = new Map()
+const routingCategories = [
+  { id: 'chocolate4u:geoip:ir', name: 'Iranian IPs', source: 'Chocolate4U', file: 'geoip.dat', country: false },
+  { id: 'chocolate4u:geosite:category-ir', name: 'Iranian websites', source: 'Chocolate4U', file: 'geosite.dat', country: false },
+  { id: 'xtls:geoip-full:ir', name: 'Iran', source: 'XTLS', file: 'geoip-full.dat', country: true },
+  { id: 'chocolate4u:geosite:category-ads-all', name: 'Ads', source: 'Chocolate4U', file: 'geosite.dat', country: false },
+  { id: 'xray:protocol:bittorrent', name: 'BitTorrent', source: 'Xray Core', file: 'Protocol detection', country: false },
+]
+
 function createMockToken(username = 'admin') {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')
   const payload = Buffer.from(
@@ -77,6 +88,40 @@ function activateXrayProfile(res, name) {
 
 // Note: the mock does not scope users or usage per admin — every admin sees all mock data.
 module.exports = function (req, res, next) {
+  if (req.url.startsWith('/v1/routing/')) {
+    const username = usernameFromRequest(req)
+    if (!username) return res.status(401).end()
+    if (req.url === '/v1/routing/options' && req.method === 'GET')
+      return res.json(routingProfiles.map(({ id, name }) => ({ id, name })))
+    if (username !== 'admin') return res.status(403).end()
+    if (req.url === '/v1/routing/categories' && req.method === 'GET') return res.json(routingCategories)
+    if (req.url === '/v1/routing/profiles' && req.method === 'GET') return res.json(routingProfiles)
+    const id = req.url.split('/')[4]
+    if (req.method === 'POST' || req.method === 'PUT') {
+      const profile = { ...req.body, id: req.method === 'POST' ? randomUUID() : id }
+      if (!profile.name?.trim() || !['disabled', 'blocklist', 'whitelist'].includes(profile.mode) || (id === 'default' && profile.name !== 'Default'))
+        return res.status(400).json({ error: 'Invalid profile' })
+      if (req.method === 'PUT' && !routingProfiles.some(p => p.id === id)) return res.status(404).end()
+      routingProfiles = [...routingProfiles.filter(p => p.id !== profile.id), profile]
+      return res.status(204).end()
+    }
+    if (req.method === 'DELETE') {
+      if (id === 'default' || [...assignments.values()].includes(id)) return res.status(409).json({ error: 'Profile cannot be deleted' })
+      routingProfiles = routingProfiles.filter(p => p.id !== id)
+      return res.status(204).end()
+    }
+    return res.status(404).end()
+  }
+  if (/^\/v1\/users(?:\/[^/]+)?$/.test(req.url)) {
+    const id = req.url.split('/')[3]
+    if (req.method === 'DELETE') assignments.delete(id)
+    if (['POST', 'PUT'].includes(req.method) && req.body?.routing_profile_id !== undefined) {
+      const profile = req.body.routing_profile_id
+      if (profile !== null && !routingProfiles.some(p => p.id === profile)) return res.status(400).json({ error: 'Unknown profile' })
+      if (req.method === 'POST') req.body.id ??= randomUUID()
+      assignments.set(id || req.body.id, profile)
+    }
+  }
   if (req.url === '/v1/settings' && req.method === 'GET') {
     return res.json({ domain_override: domainOverride })
   }

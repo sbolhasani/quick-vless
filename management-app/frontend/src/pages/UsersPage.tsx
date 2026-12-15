@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useRoutingOptions } from '@/hooks/useRoutingOptions'
 import { useUsers } from '@/hooks/useUsers'
 import { useUsage } from '@/hooks/useUsage'
 import type { User } from '@/types'
@@ -124,6 +125,7 @@ interface UsersPageProps {
 export function UsersPage({ showOwner }: UsersPageProps) {
   const { users, loading, error, create, update, remove, toggle } = useUsers()
   const { summaries } = useUsage(users)
+  const routingOptions = useRoutingOptions()
   const [editing, setEditing] = useState<User | null>(null)
   const [creating, setCreating] = useState(false)
   const [form, setForm] = useState<UserForm>(EMPTY_FORM)
@@ -200,7 +202,7 @@ export function UsersPage({ showOwner }: UsersPageProps) {
 
   function openEdit(user: User) {
     setEditing(user)
-    setForm({ name: user.name, quota: user.quota == null ? '' : formatQuota(user.quota), expiry: user.expiry, single_connection: user.single_connection, enabled: user.enabled })
+    setForm({ name: user.name, quota: user.quota == null ? '' : formatQuota(user.quota), expiry: user.expiry, single_connection: user.single_connection, enabled: user.enabled, routing_profile_id: user.routing_profile_id })
     setFormError(null)
     setCreating(false)
   }
@@ -216,6 +218,8 @@ export function UsersPage({ showOwner }: UsersPageProps) {
     setSaving(true)
     try {
       const data = { ...form, quota }
+      if (routingOptions === null) delete data.routing_profile_id
+      else data.routing_profile_id ??= null
       if (creating) await create(data)
       else if (editing) await update(editing.id, data)
       closeForm()
@@ -298,6 +302,16 @@ export function UsersPage({ showOwner }: UsersPageProps) {
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                   />
                 </label>
+                {routingOptions !== null && (
+                  <label className={ui.field}>
+                    Routing profile
+                    <select className={ui.select} value={form.routing_profile_id ?? ''}
+                      onChange={(e) => setForm({ ...form, routing_profile_id: e.target.value || null })}>
+                      <option value="">Use default profile</option>
+                      {routingOptions.filter(p => p.id !== 'default').map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                  </label>
+                )}
                 <div className={ui.field}>
                   <label className={ui.field}>
                     Quota

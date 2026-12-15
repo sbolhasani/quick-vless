@@ -1,4 +1,4 @@
-import type { Admin, AdminRole, AuthTokens, Session, User, UsageRecord, XrayProfilesState } from '@/types'
+import type { Admin, AdminRole, AuthTokens, Session, User, UsageRecord, XrayProfilesState, RoutingProfile, RoutingCategory, RoutingOption } from '@/types'
 
 const BASE = '/api/v1'
 
@@ -178,4 +178,13 @@ export const configApi = {
       return text
     }
   },
+}
+
+export const routingApi = {
+  options: (): Promise<RoutingOption[]> => request('/routing/options'),
+  profiles: (): Promise<RoutingProfile[]> => request('/routing/profiles'),
+  categories: (): Promise<RoutingCategory[]> => request('/routing/categories'),
+  create: (profile: RoutingProfile): Promise<void> => request('/routing/profiles', { method: 'POST', body: JSON.stringify(profile) }),
+  update: (profile: RoutingProfile): Promise<void> => request('/routing/profiles/' + encodeURIComponent(profile.id), { method: 'PUT', body: JSON.stringify(profile) }),
+  remove: (id: string): Promise<void> => request('/routing/profiles/' + encodeURIComponent(id), { method: 'DELETE' }),
 }

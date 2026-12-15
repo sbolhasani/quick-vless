@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using API.Auth;
 using API.Models;
 using API.Services.Xray;
@@ -28,6 +29,8 @@ public static class UsersEndpoints
             XrayRuntime xray,
             ILogger<Log> logger) =>
         {
+            if (req.RoutingProfileId is not null)
+                return Results.Json(new { error = "Routing assignment is not available until runtime integration is complete." }, statusCode: 503);
             var user = new User
             {
                 Id = Guid.NewGuid().ToString(),
@@ -62,6 +65,13 @@ public static class UsersEndpoints
                 return Results.NotFound();
             }
 
+            if (req.RoutingProfileId.ValueKind != JsonValueKind.Undefined &&
+                req.RoutingProfileId.ValueKind != JsonValueKind.Null &&
+                req.RoutingProfileId.ValueKind != JsonValueKind.String)
+                return Results.BadRequest(new { error = "Invalid routing profile ID." });
+            if (req.RoutingProfileId.ValueKind != JsonValueKind.Undefined &&
+                (req.RoutingProfileId.ValueKind != JsonValueKind.Null || existing.RoutingProfileId is not null))
+                return Results.Json(new { error = "Routing assignment is not available until runtime integration is complete." }, statusCode: 503);
             var wasEnabled = existing.Enabled;
             existing.Name = req.Name ?? existing.Name;
             existing.Quota = req.Quota;
@@ -100,12 +110,14 @@ public static class UsersEndpoints
         long? Quota,
         DateOnly? Expiry,
         bool SingleConnection,
-        bool Enabled);
+        bool Enabled,
+        string? RoutingProfileId = null);
 
     public record UpdateUserRequest(
         string? Name,
         long? Quota,
         DateOnly? Expiry,
         bool? SingleConnection,
-        bool? Enabled);
+        bool? Enabled,
+        JsonElement RoutingProfileId = default);
 }

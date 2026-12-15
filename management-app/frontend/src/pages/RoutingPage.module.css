@@ -1,0 +1,5 @@
+.picker { min-width: 0; border: 0; padding: 0; margin: 0; }
+.picker legend { margin-bottom: .5rem; font-weight: 600; }
+.options { max-height: 12rem; overflow-y: auto; display: grid; gap: .5rem; padding: .5rem 0; }
+.option { display: flex; align-items: flex-start; gap: .5rem; }
+.option small { display: block; font-size: .75rem; }

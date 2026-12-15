@@ -27,6 +27,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddSingleton<UserRepository>();
 builder.Services.AddSingleton<RoutingProfileRepository>();
 builder.Services.AddSingleton<RoutingLiveClient>();
+builder.Services.AddSingleton<GeoDataCatalog>();
 builder.Services.AddSingleton<AdminRepository>();
 builder.Services.AddSingleton<UsageRepository>();
 builder.Services.AddSingleton<RetiredSecrets>();
@@ -94,6 +95,7 @@ api.MapConfigEndpoints();
 api.MapUsageEndpoints();
 api.MapSettingsEndpoints();
 api.MapXrayEndpoints();
+api.MapRoutingEndpoints();
 
 // SPA fallback
 app.MapFallbackToFile("index.html");

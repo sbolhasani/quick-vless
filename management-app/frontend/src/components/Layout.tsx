@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Icon, type IconName } from './Icon'
+import { useRoutingOptions } from '@/hooks/useRoutingOptions'
 import { SettingsModal } from './SettingsModal'
 import styles from './Layout.module.css'
 
@@ -17,6 +18,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/usage', label: 'Usage', icon: 'chart' },
   { to: '/admins', label: 'Admins', icon: 'shield', superAdminOnly: true },
   { to: '/profiles', label: 'Profiles', icon: 'layers', superAdminOnly: true },
+  { to: '/routing', label: 'Routing', icon: 'layers', superAdminOnly: true },
 ]
 
 function initials(name: string) {
@@ -45,7 +47,8 @@ export function Layout({ onLogout, username, isSuperAdmin }: LayoutProps) {
     navigate('/login', { replace: true })
   }
 
-  const items = NAV_ITEMS.filter((item) => !item.superAdminOnly || isSuperAdmin)
+  const routingOptions = useRoutingOptions()
+  const items = NAV_ITEMS.filter((item) => (!item.superAdminOnly || isSuperAdmin) && (item.to !== '/routing' || routingOptions !== null))
 
   return (
     <div className={styles.shell}>

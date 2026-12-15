@@ -13,8 +13,10 @@ public sealed partial class XrayRuntime
     public bool RoutingReady => _routingReady && !File.Exists(RoutingJournalPath);
     private IReadOnlyDictionary<string, RoutingCategory> _routingCatalog = new Dictionary<string, RoutingCategory>();
 
+    public IReadOnlyDictionary<string, RoutingCategory> RoutingCategories => _routingCatalog;
+
     // This path is deliberately unavailable until startup/deployment reconciliation is implemented.
-    public async Task ReplaceRoutingProfilesAsync(RoutingProfile[] next, CancellationToken ct = default)
+    public async Task ReplaceRoutingProfilesAsync(Func<RoutingProfile[], RoutingProfile[]> change, CancellationToken ct = default)
     {
         await _lock.WaitAsync(ct);
         try
@@ -22,6 +24,7 @@ public sealed partial class XrayRuntime
             if (!RoutingReady || routingProfiles is null || routingLive is null)
                 throw new InvalidOperationException("Routing is unavailable.");
             var previous = await routingProfiles.ReadAsync();
+            var next = change(previous).Select(p => RoutingValidation.Normalize(p, _routingCatalog)).ToArray();
             var allUsers = await users.GetAllAsync();
             var ids = next.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
             if (allUsers.Any(u => !ids.Contains(u.RoutingProfileId ?? "default")))
