@@ -26,7 +26,9 @@ public sealed partial class XrayRuntime(
     IXrayRestartMonitor restartMonitor,
     ILogger<XrayRuntime> logger,
     RoutingProfileRepository? routingProfiles = null,
-    RoutingLiveClient? routingLive = null)
+    RoutingLiveClient? routingLive = null,
+    GeoDataCatalog? geoData = null,
+    MetricsCollectorService? metrics = null)
 {
     private readonly SemaphoreSlim _lock = new(1, 1);
     private int _activating;
@@ -60,15 +62,9 @@ public sealed partial class XrayRuntime(
         await _lock.WaitAsync(ct);
         try
         {
-            if (File.Exists(RoutingJournalPath))
+            if (RoutingRequested)
             {
-                SetError("Unresolved routing transaction; operator recovery required.");
-                return;
-            }
-            if (options.RoutingEnabled || File.Exists(RoutingActivePath))
-            {
-                // No silent downgrade and no automatic activation before integration readiness.
-                SetError("Routing deployment has not passed its activation gate.");
+                await InitializeRoutingLocked(ct);
                 return;
             }
             if (options.IsProfileMode) await InitializeProfileModeLocked(ct);
@@ -86,8 +82,6 @@ public sealed partial class XrayRuntime(
 
     public async Task<ActivationResult> ActivateAsync(string name, CancellationToken ct = default)
     {
-        if (options.RoutingEnabled || File.Exists(RoutingActivePath) || File.Exists(RoutingJournalPath))
-            return new ActivationResult(ActivationStatus.Invalid, Message: "Routing activation or recovery is pending.");
         if (!options.IsProfileMode)
             return new ActivationResult(ActivationStatus.LegacyMode, Message: "Profiles are not enabled. Run install.sh --upgrade to enable them.");
         if (Interlocked.CompareExchange(ref _activating, 1, 0) != 0)
@@ -97,7 +91,7 @@ public sealed partial class XrayRuntime(
             await _lock.WaitAsync(ct);
             try
             {
-                return await ActivateLocked(name, ct);
+                return RoutingRequested ? await ActivateRoutingLocked(name, ct) : await ActivateLocked(name, ct);
             }
             finally
             {
@@ -259,7 +253,7 @@ public sealed partial class XrayRuntime(
         await _lock.WaitAsync();
         try
         {
-            if (options.RoutingEnabled || File.Exists(RoutingActivePath) || File.Exists(RoutingJournalPath))
+            if (RoutingRequested)
                 throw new InvalidOperationException("Routing activation or recovery is pending.");
             // The file first, so a restarting Xray still picks the change up.
             await RewriteClientsLocked();
@@ -331,7 +325,12 @@ public sealed partial class XrayRuntime(
     private static async Task WriteAtomicAsync(string path, string content)
     {
         var tempPath = path + ".tmp";
-        await File.WriteAllTextAsync(tempPath, content);
+        await using (var stream = File.Create(tempPath))
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes(content);
+            await stream.WriteAsync(bytes);
+            stream.Flush(flushToDisk: true);
+        }
         File.Move(tempPath, path, overwrite: true);
     }
 

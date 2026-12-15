@@ -30,7 +30,7 @@ public sealed class XrayBinaryConfigTester(XrayOptions options, ILogger<XrayBina
         }
         catch (Win32Exception)
         {
-            if (options.RequireBinary) return new XrayConfigTestResult(false, "Required Xray binary is unavailable.");
+            if (options.RequireBinary || options.RoutingEnabled) return new XrayConfigTestResult(false, "Required Xray binary is unavailable.");
             // Development machines usually have no xray binary; the image always does.
             logger.LogWarning("Xray binary {Binary} not found — skipping the config test", options.BinaryPath);
             return new XrayConfigTestResult(true, null);
@@ -47,9 +47,10 @@ public sealed class XrayBinaryConfigTester(XrayOptions options, ILogger<XrayBina
             {
                 await process.WaitForExitAsync(timeout.Token);
             }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            catch (OperationCanceledException)
             {
-                process.Kill(entireProcessTree: true);
+                if (!process.HasExited) process.Kill(entireProcessTree: true);
+                ct.ThrowIfCancellationRequested();
                 return new XrayConfigTestResult(false, "xray run -test did not finish within 30 seconds.");
             }
 

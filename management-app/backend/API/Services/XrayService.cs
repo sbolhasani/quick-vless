@@ -17,6 +17,8 @@ public interface IXrayClient
 
     Task<bool> AddRoutingUserAsync(User user, string tag, string flow) => Task.FromResult(false);
 
+    Task<bool> VerifyRoutingUsersAsync(string tag, string flow, IEnumerable<User> users) => Task.FromResult(false);
+
     /// <summary>True when Xray's API answers. Does not reset the usage counters.</summary>
     Task<bool> ProbeAsync();
 }
@@ -70,7 +72,7 @@ public sealed partial class XrayService : IXrayClient, IDisposable
                     Type = "xray.app.proxyman.command.AddUserOperation",
                     Value = ByteString.CopyFrom(addOp.ToByteArray()),
                 }
-            });
+            }, deadline: DateTime.UtcNow.AddSeconds(10));
             return true;
         }
         catch (Grpc.Core.RpcException ex) when (AlreadyExists().IsMatch(ex.Status.Detail))
@@ -123,6 +125,25 @@ public sealed partial class XrayService : IXrayClient, IDisposable
         }
     }
 
+    public async Task<bool> VerifyRoutingUsersAsync(string tag, string flow, IEnumerable<User> users)
+    {
+        try
+        {
+            var response = await _handlerClient.GetInboundUsersAsync(new GetInboundUserRequest { Tag = tag },
+                deadline: DateTime.UtcNow.AddSeconds(10));
+            var expected = users.Where(u => u.Enabled).ToDictionary(u => Xray.XrayUserIdentity.Encode(u, true), StringComparer.Ordinal);
+            if (response.Users.Count != expected.Count) return false;
+            foreach (var actual in response.Users)
+            {
+                if (!expected.Remove(actual.Email, out var user) || actual.Account?.Type != "xray.proxy.vless.Account") return false;
+                var account = Account.Parser.ParseFrom(actual.Account.Value);
+                if (account.Id != user.Secret || account.Flow != flow) return false;
+            }
+            return expected.Count == 0;
+        }
+        catch (Exception) { return false; }
+    }
+
     public async Task<bool> ProbeAsync()
     {
         try
@@ -139,7 +160,7 @@ public sealed partial class XrayService : IXrayClient, IDisposable
         }
     }
 
-    public async Task<Dictionary<string, long>> QueryStatsAsync()
+    public async Task<Dictionary<string, long>> QueryStatsAsync(bool strict = false)
     {
         try
         {
@@ -152,11 +173,13 @@ public sealed partial class XrayService : IXrayClient, IDisposable
         }
         catch (Grpc.Core.RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.Unavailable)
         {
+            if (strict) throw;
             _logger.LogWarning("Xray gRPC unavailable — QueryStats returned empty");
             return [];
         }
         catch (Exception ex)
         {
+            if (strict) throw;
             _logger.LogError(ex, "QueryStats gRPC call failed");
             return [];
         }

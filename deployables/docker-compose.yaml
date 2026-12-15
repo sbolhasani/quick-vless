@@ -33,7 +33,7 @@ services:
     volumes:
       - ./data/app:/data                  # users.json, admins.json, settings.json, usage_history/
       - ./xray:/etc/xray/profiles:ro
-      - ./data/geodata:/usr/share/xray/routing:ro
+      - ./data/geodata:/usr/share/xray/routing
       - ./data/xray:/etc/xray/runtime
     environment:
       - Jwt__Secret=${JWT_SECRET}
@@ -49,6 +49,7 @@ services:
       - Xray__RequireBinary=true
       - Xray__ExpectedCoreVersion=26.11.9
       - Xray__GeoDataDir=/usr/share/xray/routing
+      - Xray__RoutingEnabled=${XRAY_ROUTING_ENABLED:-false}
 
   # ── Caddy — SNI router + reverse proxy ───────────────────────────────────────
   # Built from Dockerfile.caddy (standard caddy + layer4 module).

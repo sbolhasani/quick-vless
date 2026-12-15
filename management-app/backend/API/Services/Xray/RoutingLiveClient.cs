@@ -12,13 +12,20 @@ public sealed class RoutingLiveClient(XrayOptions options, IConfiguration config
     public async Task ReplaceAsync(string candidatePath, JsonArray expectedRules, CancellationToken ct)
     {
         await RunAsync(["api", "adrules", "-s", Server, "-t", "30", candidatePath], ct);
+        await VerifyAsync(expectedRules, ct);
+    }
+
+    public async Task VerifyAsync(JsonArray expectedRules, CancellationToken ct)
+    {
         var response = JsonNode.Parse(await RunAsync(["api", "lsrules", "-s", Server, "-t", "10"], ct)) as JsonObject
             ?? throw new InvalidOperationException("Invalid routing API response.");
-        var actual = (response["rules"] as JsonArray ?? throw new InvalidOperationException("Missing rule list."))
+        var actual = ((response["rules"] ?? response["Rules"]) as JsonArray ?? throw new InvalidOperationException("Missing rule list."))
             .Select(r => ((string?)(r?["ruleTag"] ?? r?["RuleTag"]), (string?)(r?["tag"] ?? r?["Tag"]))).ToArray();
         var expected = expectedRules.Select(r => ((string?)r?["ruleTag"], (string?)r?["outboundTag"])).ToArray();
         if (!actual.SequenceEqual(expected)) throw new InvalidOperationException("Routing API did not confirm the candidate rule table.");
     }
+
+    public async Task<string> VersionAsync(CancellationToken ct) => (await RunAsync(["version"], ct)).Split('\n')[0].Trim();
 
     private async Task<string> RunAsync(string[] args, CancellationToken ct)
     {

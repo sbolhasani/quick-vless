@@ -32,7 +32,13 @@ public static class RoutingCompiler
             if (IsExact(r, """{"type":"field","domain":["geosite:category-ads-all"],"outboundTag":"block"}""")) continue;
             if (r["inboundTag"] is JsonArray scoped && scoped.Count > 0 &&
                 scoped.All(t => t is JsonValue && (string?)t is string s && s != "api" && !managed.Contains(s)))
-                preserved.Add((JsonObject)r.DeepClone());
+            {
+                if ((string?)r["outboundTag"] is not string target || string.IsNullOrWhiteSpace(target))
+                    throw new InvalidOperationException("Custom routing rule must use a concrete outbound.");
+                var copy = (JsonObject)r.DeepClone();
+                copy["ruleTag"] = "custom-" + preserved.Count;
+                preserved.Add(copy);
+            }
             else throw new InvalidOperationException("Custom routing rule overlaps managed inbounds.");
         }
 
