@@ -10,9 +10,6 @@ on:
       - 'deployables/Dockerfile.caddy'
   workflow_dispatch:
 
-env:
-  IMAGE_ROOT: ${{ vars.IMAGE_ROOT || 'hamidmayeli' }}
-
 jobs:
   publish-caddy:
     runs-on: ubuntu-latest
@@ -31,7 +28,7 @@ jobs:
       - uses: docker/metadata-action@v6
         id: meta-caddy
         with:
-          images: ${{ env.IMAGE_ROOT }}/quick-vless-caddy
+          images: hamidmayeli/quick-vless-caddy
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
