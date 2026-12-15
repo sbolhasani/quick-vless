@@ -1106,6 +1106,7 @@ step_reload_xray() {
 step_setup_cron_jobs() {
   if ! command -v crontab &>/dev/null; then
     warn "crontab not found — skipping cron job setup."
+    warn "GeoData scheduling is unavailable; run $DEPLOY_DIR/update-geodata.sh manually."
     warn "To update manually: $DEPLOY_DIR/update.sh"
     return 0
   fi
@@ -1119,16 +1120,18 @@ step_setup_cron_jobs() {
     renewal_line="30 3 * * * $certbot_bin renew --quiet >> $DEPLOY_DIR/certbot-renew.log 2>&1 # easy-xray certificate renewal"
   fi
 
+  local geo_line="0 4 * * * /bin/bash \"$DEPLOY_DIR/update-geodata.sh\" >> \"$DEPLOY_DIR/geodata.log\" 2>&1 # easy-xray geodata"
   local current_crontab line
   current_crontab="$(crontab -l 2>/dev/null || true)"
   info "Installing cron jobs..."
 
   {
     while IFS= read -r line; do
-      [[ -z "$line" || "$line" == *"$update_script"* || "$line" == *"# easy-xray certificate renewal"* ]] && continue
+      [[ -z "$line" || "$line" == *"$update_script"* || "$line" == *"# easy-xray geodata"* || "$line" == *"# easy-xray certificate renewal"* ]] && continue
       printf '%s\n' "$line"
     done <<< "$current_crontab"
     printf '%s\n' "$cron_line"
+    printf '%s\n' "$geo_line"
     [[ -z "$renewal_line" ]] || printf '%s\n' "$renewal_line"
   } | crontab -
 
@@ -1244,6 +1247,10 @@ if command -v docker &>/dev/null \
   XRAY_WAS_RUNNING=true
 fi
 run_step "install_vpn_certificate" step_install_vpn_certificate always
+mkdir -p "$DEPLOY_DIR/data/geodata"
+if ! bash "$DEPLOY_DIR/update-geodata.sh"; then
+  warn "GeoData staging failed; existing data retained, routing activation unavailable."
+fi
 run_step "start_services"          step_start_services          "$UPGRADE_MODE"
 run_step "reload_xray"             step_reload_xray             always
 run_step "verify_health"           step_verify_health

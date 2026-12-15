@@ -17,3 +17,6 @@ xray/vless-ws-tls/config.json
 xray/vless-ws-tls/client-config.template
 xray/vless-xhttp-tls/config.json
 xray/vless-xhttp-tls/client-config.template
+update-geodata.sh
+geodata-stage.py
+geodata-sources.json
