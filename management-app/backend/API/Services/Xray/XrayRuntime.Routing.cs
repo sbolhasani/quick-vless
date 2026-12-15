@@ -272,6 +272,8 @@ public sealed partial class XrayRuntime
         }
         File.Delete(RoutingJournalPath);
         File.Delete(HoldPath);
+        if (old.ActiveGeo is not null)
+            _routingCatalog = (await geoData!.ReadAsync("active.json", CancellationToken.None)).Catalog;
         _selectedProfile = old.Selected;
         LoadAppliedSnapshot();
     }

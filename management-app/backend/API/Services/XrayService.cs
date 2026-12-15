@@ -168,7 +168,7 @@ public sealed partial class XrayService : IXrayClient, IDisposable
             {
                 Pattern = "user",
                 Reset = true,
-            });
+            }, deadline: DateTime.UtcNow.AddSeconds(10));
             return ParseStats(response.Stat);
         }
         catch (Grpc.Core.RpcException ex) when (ex.StatusCode == Grpc.Core.StatusCode.Unavailable)

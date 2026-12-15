@@ -48,6 +48,7 @@ public static class RoutingEndpoints
             await runtime.ReplaceRoutingProfilesAsync(change, ct);
             return Results.NoContent();
         }
+        catch (ArgumentException ex) when (ex.Message == "Routing profile is still assigned to a user or unknown.") { return Results.Conflict(new { error = ex.Message }); }
         catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
         catch (KeyNotFoundException) { return Results.NotFound(); }
         catch (InvalidOperationException ex) when (ex.Message is "Default cannot be deleted." or "Routing profile is still assigned to a user.")

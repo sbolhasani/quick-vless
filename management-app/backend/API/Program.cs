@@ -70,7 +70,7 @@ builder.Services.AddSingleton<SettingsRepository>();
 // Hosted services
 builder.Services.AddHostedService<XrayConfigSyncService>();
 builder.Services.AddSingleton<MetricsCollectorService>();
-builder.Services.AddHostedService(sp => sp.GetRequiredService<MetricsCollectorService>());
+builder.Services.AddHostedService<MetricsCollectorService>(sp => sp.GetRequiredService<MetricsCollectorService>());
 builder.Services.AddHostedService<GeoDataUpdateService>();
 builder.Services.AddHostedService<QuotaEnforcerService>();
 
