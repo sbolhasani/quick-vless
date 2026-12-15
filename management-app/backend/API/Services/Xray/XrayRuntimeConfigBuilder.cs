@@ -23,16 +23,16 @@ public static class XrayRuntimeConfigBuilder
 
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
-    public static JsonObject Build(JsonObject profileConfig, IEnumerable<User> enabledUsers, int apiPort)
+    public static JsonObject Build(JsonObject profileConfig, IEnumerable<User> enabledUsers, int apiPort, bool routingIdentity = false)
     {
         var config = (JsonObject)profileConfig.DeepClone();
         EnsureManagementSections(config, apiPort);
-        InjectClients(config, enabledUsers);
+        InjectClients(config, enabledUsers, routingIdentity: routingIdentity);
         return config;
     }
 
     /// <summary>Replaces the clients of every VLESS inbound (or only <paramref name="onlyTag"/>).</summary>
-    public static void InjectClients(JsonObject config, IEnumerable<User> enabledUsers, string? onlyTag = null)
+    public static void InjectClients(JsonObject config, IEnumerable<User> enabledUsers, string? onlyTag = null, bool routingIdentity = false)
     {
         var users = enabledUsers.ToList();
         foreach (var inbound in VlessInbounds(config))
@@ -41,7 +41,7 @@ public static class XrayRuntimeConfigBuilder
             var flow = DeriveFlow(inbound);
             var settings = GetOrAddObject(inbound, "settings");
             // The email is the secret, the same as the gRPC calls use, so stats and removals match.
-            settings["clients"] = new JsonArray(users.Select(u => (JsonNode)Client(u.Secret, flow)).ToArray());
+            settings["clients"] = new JsonArray(users.Select(u => (JsonNode)Client(u, flow, routingIdentity)).ToArray());
             settings["decryption"] ??= "none";
         }
     }
@@ -105,9 +105,9 @@ public static class XrayRuntimeConfigBuilder
         var node => node.ToJsonString(),
     };
 
-    private static JsonObject Client(string secret, string flow)
+    private static JsonObject Client(User user, string flow, bool routingIdentity)
     {
-        var client = new JsonObject { ["id"] = secret, ["email"] = secret };
+        var client = new JsonObject { ["id"] = user.Secret, ["email"] = XrayUserIdentity.Encode(user, routingIdentity) };
         if (flow.Length > 0) client["flow"] = flow;
         return client;
     }

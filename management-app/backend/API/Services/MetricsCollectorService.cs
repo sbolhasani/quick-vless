@@ -59,9 +59,18 @@ public sealed class MetricsCollectorService(
 
             var date = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
 
-            foreach (var (secret, totalBytes) in stats)
+            var currentIds = users.Select(u => u.Id).ToHashSet(StringComparer.Ordinal);
+            var totals = new Dictionary<string, long>();
+            foreach (var (email, totalBytes) in stats)
             {
-                if (!userById.TryGetValue(secret, out var userId)) continue;
+                string? userId;
+                if (Xray.XrayUserIdentity.TryParse(email, out var identity)) userId = identity.UserId;
+                else if (!userById.TryGetValue(email, out userId)) continue;
+                if (userId is null || !currentIds.Contains(userId)) continue;
+                totals[userId] = totals.GetValueOrDefault(userId) + totalBytes;
+            }
+            foreach (var (userId, totalBytes) in totals)
+            {
                 await usageRepo.AppendAsync(new Models.UsageRecord
                 {
                     UserId = userId,
