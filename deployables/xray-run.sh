@@ -17,11 +17,13 @@ RUNNING="$R/running.sha256"
 TOKEN="$R/restart.request"
 ACK="$R/restart.applied"
 HOLD="$R/routing.hold"
+HOLD_ACK="$R/routing.hold.applied"
 INSTANCE="$R/running.instance"
 mkdir -p "$R"
 xray version | head -n 1 > "$R/core.version.tmp"
 mv "$R/core.version.tmp" "$R/core.version"
-printf '1\n' > "$R/routing.launcher"
+rm -f "$RUNNING" "$ACK" "$INSTANCE" "$HOLD_ACK"
+printf '2\n' > "$R/routing.launcher"
 pid=""
 
 # Sleep in the background so a stop signal is handled straight away.
@@ -40,13 +42,21 @@ stop() {
 }
 trap stop TERM INT
 
-until [ -f "$CONFIG" ] && [ -f "$WANTED" ]; do
-  echo "xray-run: waiting for the management app to write $CONFIG"
-  nap 2
-done
+# Acknowledge a hold only at a safe point: no process is being started.
+# The app cannot modify config or restart metadata until it receives this token.
+ack_hold() {
+  hold_token=$(cat "$HOLD" 2>/dev/null || true)
+  if [ -n "$hold_token" ]; then
+    printf '%s\n' "$hold_token" > "$HOLD_ACK.tmp"
+    mv "$HOLD_ACK.tmp" "$HOLD_ACK"
+  fi
+}
 
 while true; do
-  while [ -f "$HOLD" ] || [ ! -f "$CONFIG" ] || [ ! -f "$WANTED" ]; do nap 1; done
+  while [ -f "$HOLD" ] || [ ! -f "$CONFIG" ] || [ ! -f "$WANTED" ]; do
+    ack_hold
+    nap 1
+  done
   want=$(cat "$WANTED")
   token=$(cat "$TOKEN" 2>/dev/null || true)
   rm -f "$RUNNING" "$ACK" "$INSTANCE"
@@ -62,6 +72,7 @@ while true; do
   fi
 
   while kill -0 "$pid" 2>/dev/null && [ "$(cat "$WANTED" 2>/dev/null)" = "$want" ] && [ "$(cat "$TOKEN" 2>/dev/null || true)" = "$token" ]; do
+    ack_hold
     nap 2
   done
 
@@ -73,6 +84,7 @@ while true; do
     wait "$pid" 2>/dev/null
     echo "xray-run: Xray exited with status $? — restarting it"
   fi
+  rm -f "$RUNNING" "$ACK" "$INSTANCE"
   pid=""
   nap 1
 done
