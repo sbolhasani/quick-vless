@@ -149,6 +149,7 @@ PARAM_VLESS_ENC_PUBLIC_KEY=""
 PARAM_BRANCH=""
 PARAM_IMAGE_TAG=""
 PARAM_IMAGE_ROOT="${IMAGE_ROOT:-}"
+PARAM_ROUTING_ENABLED="${XRAY_ROUTING_ENABLED:-}"
 PARAM_DEPLOY_DIR=""
 PARAM_SKIP_PULL=false
 PARAM_UPGRADE=false
@@ -297,6 +298,7 @@ load_env_if_present() {
   [[ -z "$PARAM_BRANCH"            ]] && PARAM_BRANCH="$(_env_val INSTALL_BRANCH)"
   [[ -z "$PARAM_IMAGE_TAG"         ]] && PARAM_IMAGE_TAG="$(_env_val APP_IMAGE_TAG)"
   [[ -z "$PARAM_IMAGE_ROOT"        ]] && PARAM_IMAGE_ROOT="$(_env_val IMAGE_ROOT)"
+  [[ -z "$PARAM_ROUTING_ENABLED"   ]] && PARAM_ROUTING_ENABLED="$(_env_val XRAY_ROUTING_ENABLED)"
   # Migrate the two image overrides introduced by earlier routing drafts.
   if [[ -z "$PARAM_IMAGE_ROOT" ]]; then
     local old_app old_caddy
@@ -747,6 +749,7 @@ XRAY_VLESS_ENC_PUBLIC_KEY=${PARAM_VLESS_ENC_PUBLIC_KEY}
 INSTALL_BRANCH=${PARAM_BRANCH}
 IMAGE_ROOT=${PARAM_IMAGE_ROOT}
 APP_IMAGE_TAG=${PARAM_IMAGE_TAG}
+XRAY_ROUTING_ENABLED=${PARAM_ROUTING_ENABLED:-false}
 EOF
 
   chmod 600 "$env_file"
@@ -1125,7 +1128,6 @@ step_reload_xray() {
 step_setup_cron_jobs() {
   if ! command -v crontab &>/dev/null; then
     warn "crontab not found — skipping cron job setup."
-    warn "GeoData scheduling is unavailable; run $DEPLOY_DIR/update-geodata.sh manually."
     warn "To update manually: $DEPLOY_DIR/update.sh"
     return 0
   fi
@@ -1139,7 +1141,6 @@ step_setup_cron_jobs() {
     renewal_line="30 3 * * * $certbot_bin renew --quiet >> $DEPLOY_DIR/certbot-renew.log 2>&1 # easy-xray certificate renewal"
   fi
 
-  local geo_line="0 4 * * * /bin/bash \"$DEPLOY_DIR/update-geodata.sh\" >> \"$DEPLOY_DIR/geodata.log\" 2>&1 # easy-xray geodata"
   local current_crontab line
   current_crontab="$(crontab -l 2>/dev/null || true)"
   info "Installing cron jobs..."
@@ -1150,7 +1151,6 @@ step_setup_cron_jobs() {
       printf '%s\n' "$line"
     done <<< "$current_crontab"
     printf '%s\n' "$cron_line"
-    printf '%s\n' "$geo_line"
     [[ -z "$renewal_line" ]] || printf '%s\n' "$renewal_line"
   } | crontab -
 
@@ -1267,9 +1267,6 @@ if command -v docker &>/dev/null \
 fi
 run_step "install_vpn_certificate" step_install_vpn_certificate always
 mkdir -p "$DEPLOY_DIR/data/geodata"
-if ! bash "$DEPLOY_DIR/update-geodata.sh"; then
-  warn "GeoData staging failed; existing data retained, routing activation unavailable."
-fi
 run_step "start_services"          step_start_services          "$UPGRADE_MODE"
 run_step "reload_xray"             step_reload_xray             always
 run_step "verify_health"           step_verify_health

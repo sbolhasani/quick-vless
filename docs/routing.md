@@ -10,7 +10,7 @@ locally, prepare the GeoData staging directory, and set XRAY_ROUTING_ENABLED=tru
 in the test deployment environment. The flag defaults to false until the release
 gate passes. The app checks launcher protocol, both Core version strings, assets,
 config validation, routing rule list and inbound user state before advertising
-routing readiness. The installer still stages data independently of activation.
+routing readiness. The backend stages data independently of activation.
 
 A durable pending journal holds the previous users, profiles, config, settings
 selection and active GeoData marker. A failed operation or startup reconciliation
@@ -33,8 +33,8 @@ directory: its configs and journal contain credentials.
   image-only upgrade and first-install recovery. Check counter reset and durable
   usage storage; draining cannot guarantee lossless accounting across crashes.
 - GeoData watcher accepts staged candidates and preserves the prior manifest on
-  rollback; generation garbage collection, upstream conditional download and
-  independently parsing every DAT payload remain incomplete. Do not delete
+  rollback; generation garbage collection and
+  behavioral validation of real datasets remain incomplete. Do not delete
   referenced generations. Friendly category mapping and license review pending.
 - Mock authorization and assignments are only a UI fixture; real API role and
   ownership tests are required. No database management UI is provided.

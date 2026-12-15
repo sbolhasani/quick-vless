@@ -28,6 +28,9 @@ builder.Services.AddSingleton<UserRepository>();
 builder.Services.AddSingleton<RoutingProfileRepository>();
 builder.Services.AddSingleton<RoutingLiveClient>();
 builder.Services.AddSingleton<GeoDataCatalog>();
+builder.Services.AddHttpClient<GeoDataStager>(client =>
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("easy-xray-geodata"))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddSingleton<AdminRepository>();
 builder.Services.AddSingleton<UsageRepository>();
 builder.Services.AddSingleton<RetiredSecrets>();
