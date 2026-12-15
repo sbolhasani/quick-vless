@@ -30,6 +30,7 @@ public sealed class XrayBinaryConfigTester(XrayOptions options, ILogger<XrayBina
         }
         catch (Win32Exception)
         {
+            if (options.RequireBinary) return new XrayConfigTestResult(false, "Required Xray binary is unavailable.");
             // Development machines usually have no xray binary; the image always does.
             logger.LogWarning("Xray binary {Binary} not found — skipping the config test", options.BinaryPath);
             return new XrayConfigTestResult(true, null);

@@ -9,7 +9,7 @@ services:
   # xray-run.sh runs the config the management app generates (data/xray/config.json)
   # and restarts Xray when the super admin switches the active profile.
   xray:
-    image: teddysun/xray:latest
+    image: teddysun/xray:26.11.9
     restart: unless-stopped
     entrypoint: ["/bin/sh", "/usr/local/bin/xray-run.sh"]
     networks:
@@ -23,7 +23,7 @@ services:
   # Profiles and the runtime config are mounted at the same paths as in the xray
   # container, so certificate paths inside a profile resolve the same in both.
   app:
-    image: hamidmayeli/quick-vless:${APP_IMAGE_TAG:-latest}
+    image: ${APP_IMAGE:-ghcr.io/sbolhasani/quick-vless}:${APP_IMAGE_TAG:-latest}
     restart: unless-stopped
     networks:
       - vpn
@@ -44,13 +44,15 @@ services:
       - Xray__RuntimeDir=/etc/xray/runtime
       - Xray__DefaultProfile=${XRAY_DEFAULT_PROFILE:-vless-reality}
       - Xray__StatsServer=xray:10085
+      - Xray__RequireBinary=true
+      - Xray__ExpectedCoreVersion=26.11.9
 
   # ── Caddy — SNI router + reverse proxy ───────────────────────────────────────
   # Built from Dockerfile.caddy (standard caddy + layer4 module).
   # Port 443: routes by SNI — management domain → app, everything else → xray.
   # Port 80:  ACME HTTP-01 challenges + redirect to HTTPS.
   caddy:
-    image: hamidmayeli/quick-vless-caddy:latest
+    image: ${CADDY_IMAGE:-ghcr.io/sbolhasani/quick-vless-caddy}:latest
     restart: unless-stopped
     networks:
       - vpn

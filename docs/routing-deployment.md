@@ -1,0 +1,3 @@
+# Routing deployment contract (draft)
+
+The fork publishes to GHCR using GITHUB_TOKEN. Make both packages public or provision host registry authentication before upgrade. PR workflows build/test only, never publish. Existing hosts must explicitly upgrade deployment files. Xray candidate version is 26.11.9 in both images; replace the tag with a verified multiarch digest after the spike. ExpectedCoreVersion is reserved for the runtime readiness check. No routing feature is enabled by this PR. The current launcher hash and auto-update reconciliation remain for PR 4; do not deploy this draft until version and migration checks pass.

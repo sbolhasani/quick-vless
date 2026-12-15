@@ -13,6 +13,8 @@ public sealed record XrayOptions
     public TimeSpan RestartConfirmTimeout { get; init; } = TimeSpan.FromSeconds(30);
     public string BinaryPath { get; init; } = "xray";
     public int ApiPort { get; init; } = 10085;
+    public bool RequireBinary { get; init; }
+    public string? ExpectedCoreVersion { get; init; }
 
     // Legacy mode: a single config file patched in place, as before profiles existed.
     public string LegacyConfigPath { get; init; } = "/usr/local/etc/xray/config.json";
@@ -39,6 +41,8 @@ public sealed record XrayOptions
             RestartConfirmTimeout = TimeSpan.FromSeconds(
                 int.TryParse(config["Xray:RestartConfirmTimeoutSeconds"], out var seconds) ? seconds : 30),
             BinaryPath = config["Xray:BinaryPath"] ?? "xray",
+            RequireBinary = bool.TryParse(config["Xray:RequireBinary"], out var required) && required,
+            ExpectedCoreVersion = config["Xray:ExpectedCoreVersion"],
             ApiPort = int.TryParse(portText, out var port) ? port : 10085,
             LegacyConfigPath = config["Xray:ConfigPath"] ?? "/usr/local/etc/xray/config.json",
             LegacyInboundTag = config["Xray:InboundTag"] ?? "vless-in",

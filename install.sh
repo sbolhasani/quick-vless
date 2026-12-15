@@ -37,10 +37,10 @@ Usage: $(basename "$0") [OPTIONS]
 Non-interactive deployment script for easy-xray.
 
 Run directly without cloning:
-  bash <(curl -fsSL https://raw.githubusercontent.com/hamidmayeli/quick-vless/refs/heads/main/install.sh) --domain manage.example.com
+  bash <(curl -fsSL https://raw.githubusercontent.com/sbolhasani/quick-vless/refs/heads/main/install.sh) --domain manage.example.com
 
 Run from a branch (pass the same branch to --branch so every file comes from it):
-  bash <(curl -fsSL https://raw.githubusercontent.com/hamidmayeli/quick-vless/refs/heads/BRANCH/install.sh) --domain manage.example.com --branch BRANCH
+  bash <(curl -fsSL https://raw.githubusercontent.com/sbolhasani/quick-vless/refs/heads/BRANCH/install.sh) --domain manage.example.com --branch BRANCH
 
 Required:
   --domain DOMAIN           Management UI domain (e.g. manage.example.com)
@@ -69,7 +69,7 @@ Optional:
   --branch NAME             Git branch to download every deployment file from
                             (default: the branch checked out in a clone, else
                             the branch of the last install, else main)
-  --image-tag TAG           Tag of the hamidmayeli/quick-vless app image
+  --image-tag TAG           Tag of the ghcr.io/sbolhasani/quick-vless app image
                             (default: latest, built from main). E.g. pr-17
                             for the image a pull request build published
   --jwt-secret SECRET       JWT signing secret
@@ -346,11 +346,11 @@ fi
 [[ -n "$PARAM_IMAGE_TAG" ]] || PARAM_IMAGE_TAG="latest"
 
 # EASY_XRAY_RAW_ROOT overrides where branches are read from, e.g. file:///path/to/branches when testing.
-RAW_ROOT="${EASY_XRAY_RAW_ROOT:-https://raw.githubusercontent.com/hamidmayeli/quick-vless/refs/heads}"
+RAW_ROOT="${EASY_XRAY_RAW_ROOT:-https://raw.githubusercontent.com/sbolhasani/quick-vless/refs/heads}"
 GITHUB_RAW="$RAW_ROOT/$PARAM_BRANCH/deployables"
 
 info "Branch     : $PARAM_BRANCH"
-info "App image  : hamidmayeli/quick-vless:$PARAM_IMAGE_TAG"
+info "App image  : ghcr.io/sbolhasani/quick-vless:$PARAM_IMAGE_TAG"
 if [[ "$PARAM_BRANCH" != "main" && "$PARAM_IMAGE_TAG" == "latest" ]]; then
   warn "Deployment files come from branch '$PARAM_BRANCH', but the app image is 'latest' (built from main)."
   warn "  If the branch changes the app, pass --image-tag with the image built from it (e.g. pr-17)."
@@ -1264,5 +1264,5 @@ fi
 if [[ "$PARAM_BRANCH" != "main" || "$PARAM_IMAGE_TAG" != "latest" ]]; then
   echo "  Installed from branch ${PARAM_BRANCH} with app image tag ${PARAM_IMAGE_TAG}"
 fi
-echo "  Documentation: https://github.com/hamidmayeli/quick-vless/blob/${PARAM_BRANCH}/docs/hosting.md"
+echo "  Documentation: https://github.com/sbolhasani/quick-vless/blob/${PARAM_BRANCH}/docs/hosting.md"
 echo "============================================================"
