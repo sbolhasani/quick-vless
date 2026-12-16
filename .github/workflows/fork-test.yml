@@ -2,6 +2,11 @@ name: Fork CI
 
 on:
   workflow_call:
+    secrets:
+      DOCKER_USERNAME:
+        required: true
+      DOCKER_PASSWORD:
+        required: true
 
 permissions:
   contents: read
@@ -11,12 +16,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.x.x'
+
       - name: Restore
         working-directory: management-app/backend
         run: dotnet restore OutlineManager.slnx
+
       - name: Test
         working-directory: management-app/backend
         run: dotnet test OutlineManager.slnx --logger "console;verbosity=normal"
@@ -25,20 +33,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
       - uses: pnpm/action-setup@v6
         with:
           version: 10
+
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
           cache-dependency-path: management-app/frontend/pnpm-lock.yaml
+
       - name: Install
         working-directory: management-app/frontend
         run: pnpm install --frozen-lockfile
+
       - name: Lint
         working-directory: management-app/frontend
         run: pnpm lint
+
       - name: Build
         working-directory: management-app/frontend
         run: pnpm build
@@ -47,21 +60,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
       - name: Build main app image for testing
         run: docker build -t easy-xray:ci-test management-app
+
       - uses: pnpm/action-setup@v6
         with:
           version: 10
+
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+
       - name: Create fake xray binary
         run: |
           mkdir -p /tmp/fake-xray
           printf '#!/bin/sh\nexit 0\n' > /tmp/fake-xray/xray
           chmod +x /tmp/fake-xray/xray
+
       - name: Prepare storage dirs
         run: mkdir -p /tmp/easy-xray-ci/usage_history /tmp/easy-xray-ci/xray-runtime
+
       - name: Start app container
         run: |
           docker run -d \
@@ -85,6 +111,7 @@ jobs:
             -e Xray__RestartConfirmTimeoutSeconds=0 \
             -e Xray__StatsServer=127.0.0.1:10085 \
             easy-xray:ci-test
+
       - name: Wait for backend
         run: |
           for i in $(seq 1 30); do
@@ -93,23 +120,27 @@ jobs:
             sleep 2
           done
           echo "Backend did not become ready in time" && exit 1
+
       - name: Install Playwright
         working-directory: management-app/e2e
         run: |
           pnpm install
           pnpm exec playwright install chromium --with-deps
+
       - name: Run E2E tests
         working-directory: management-app/e2e
         env:
           BASE_URL: http://localhost:8080
           CI: 'true'
         run: pnpm test
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: playwright-report
           path: management-app/e2e/playwright-report/
           retention-days: 7
+
       - name: Stop app container
         if: always()
-        run: docker stop easy-xray-test && docker rm easy-xray-test || true
+        run: docker rm -f easy-xray-test || true
