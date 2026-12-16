@@ -27,7 +27,7 @@ test('routing editor explains policies and preserves API destination buckets', a
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Profile name').fill('Work')
   await dialog.getByRole('radio', { name: /Block selected destinations/ }).check()
-  const picker = dialog.getByRole('group', { name: /Destination categories/ }).filter({ has: dialog.getByRole('searchbox', { name: 'Search Destination categories' }) })
+  const picker = dialog.locator('fieldset').filter({ has: page.getByRole('searchbox', { name: 'Search Destination categories', exact: true }) })
   await picker.getByRole('button', { name: 'Countries', exact: true }).click()
   await picker.getByRole('checkbox', { name: /Iran/ }).check()
   await picker.getByRole('button', { name: 'Network & protocols' }).click()
