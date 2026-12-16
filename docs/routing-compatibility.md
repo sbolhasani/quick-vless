@@ -1,7 +1,6 @@
 # Routing profiles — compatibility spike (PR 0)
 
-Status: **open / not approved for activation**. This PR adds an isolated executable
-probe and records source findings; it does not change the application or deployment.
+Status: **open / not approved for activation**. The compatibility test is part of the existing .NET test project. Source findings below are not execution evidence.
 The probe must pass before its results can be used to approve later stages.
 
 ## Baseline and fork deployment blocker
@@ -42,26 +41,27 @@ Existing installs need an explicit migration path for the image origin.
 
 ## Running the isolated probe
 
-On a disposable native Linux amd64 or arm64 runner with Docker, Git and Go 1.27:
+On a disposable native Linux amd64 or arm64 runner with Docker and the existing .NET SDK:
 
 ```sh
-bash tests/routing-spike/run.sh
+docker pull teddysun/xray:26.11.9
+docker buildx imagetools inspect teddysun/xray:26.11.9
+work="$(mktemp -d)"
+container="$(docker create teddysun/xray:26.11.9)"
+docker cp "$container:/usr/bin/xray" "$work/xray"
+docker rm "$container"
+chmod +x "$work/xray"
+XRAY_TEST_BINARY="$work/xray" dotnet test management-app/backend/API.Tests/API.Tests.csproj --filter FullyQualifiedName~RoutingCompatibilityTests
+rm -rf "$work"
 ```
 
-It extracts the candidate image's Xray binary, prints its version and image
-digests, checks a fixture configuration, starts Xray on loopback only, calls
-the pinned RoutingService directly and verifies:
-- profile regex matching and fallback isolation, API rule retained;
-- independent domain/IP matches using small generated DAT fixtures;
-- replacement via AddRule(false), unchanged PID and changed matching for new
-  immutable filenames; old generation rollback;
-- rejected duplicate ruleTag leaves the old table active;
-- peak process RSS (VmHWM) on the tiny fixture.
-
+The test uses the pinned Xray CLI to replace rules and the existing .NET gRPC
+client to query actual routing results. It checks profile isolation, synthetic
+domain/IP DAT fixtures, live replacement, duplicate-tag rejection and rollback
+with the same process. Ordinary unit tests do not need the binary.
 This is synthetic TestRoute evidence, not proof of actual transport sniffing
-or memory behavior on production GeoData. No live server credentials are used.
-The runner requires outbound access to Docker Hub, GitHub and Go dependencies.
-The app is unchanged.
+or memory behavior on production GeoData. Measure memory separately using real
+datasets on the intended deployment.
 
 ## Remaining PR 0 gates
 

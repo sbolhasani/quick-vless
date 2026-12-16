@@ -1,3 +1,22 @@
-# GeoData (draft)
+# GeoData
 
-The installer and daily 04:00 cron stage five files from Chocolate4U/Iran-v2ray-rules and XTLS/Xray-rules-dat. Python 3 and flock are required; missing prerequisites produce a visible error. The updater resolves a single Chocolate4U commit and a single XTLS release, verifies published SHA256 and parses the DAT entry tags. The shared routing subdirectory preserves bundled assets for legacy mode. Both containers currently mount it read-only. A ready.json marker is published atomically; pending candidates are not overwritten. Active manifest activation, rejection/retry, no-change download avoidance, independent full payload parsing, category labels and GC remain to be integrated. No production activation is enabled. Observed upstream refs: Chocolate4U a2fdbe1b6bd4b5edaae878141337ad0e3bbcc176; XTLS release 20261214073333, geoip-full.dat SHA256 65646aa9875bd119349e9d599d8a7100d560f9eb7081cb3ac8477f4221446b21. Upstream licenses and ext path compatibility must be checked before release.
+The management app stages GeoData at startup and checks for updates daily using
+its existing BackgroundService. Failed downloads retry after an hour. No host
+Python, additional scheduler or Go toolchain is required. The app uses the
+existing .NET HTTP client and Google.Protobuf runtime with the pinned Xray
+GeoData schema.
+
+The five files come from a single Chocolate4U release-branch commit and a
+single XTLS release. The downloader verifies published SHA256 checksums,
+decodes DAT entries and stages immutable files plus ready.json in the shared
+routing directory. Unchanged upstream revisions are skipped after verifying
+the active generation. A pending candidate is retained until runtime
+acceptance; the existing runtime transaction owns activation and rollback.
+
+The app stages independently of Routing activation on deployed profile-mode
+instances. The Xray mount is read-only; only the app writes GeoData. Existing
+active and ready manifests remain compatible. Upgrades remove the old GeoData
+cron entry; ordinary app/image updates continue via the original updater.
+
+Real upstream data, source licenses, peak memory, activation/rollback and
+generation cleanup still require release validation.
