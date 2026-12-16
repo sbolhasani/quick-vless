@@ -52,7 +52,7 @@ public sealed class GeoDataStager(GeoDataCatalog catalog, HttpClient http)
                     var (old, _) = await catalog.ReadAsync("active.json", ct);
                     if (old.Files.All(f => f.Release == (f.Source == "XTLS" ? tag : commit))) return;
                 }
-                catch (Exception ex) when (ex is IOException or JsonException or ArgumentException) { /* Restage damaged data. */ }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or ArgumentException) { /* Restage damaged data. */ }
             }
 
             var entries = new List<GeoDataCatalog.Entry>();
@@ -96,7 +96,12 @@ public sealed class GeoDataStager(GeoDataCatalog catalog, HttpClient http)
             }
             var manifest = new GeoDataCatalog.Manifest(1, generation, files, DateTimeOffset.UtcNow.ToString("O"));
             var marker = Path.Combine(work, "ready.json");
-            await File.WriteAllTextAsync(marker, JsonSerializer.Serialize(manifest, Json), ct);
+            await using (var stream = File.Create(marker))
+            {
+                await JsonSerializer.SerializeAsync(stream, manifest, Json, ct);
+                await stream.FlushAsync(ct);
+                stream.Flush(flushToDisk: true);
+            }
             MakeReadable(marker);
             ct.ThrowIfCancellationRequested();
             File.Move(marker, ready);

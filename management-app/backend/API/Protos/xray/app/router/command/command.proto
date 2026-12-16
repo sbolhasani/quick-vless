@@ -1,0 +1,31 @@
+syntax = "proto3";
+package xray.app.router.command;
+option csharp_namespace = "Xray.App.Router.Command";
+
+// Wire-compatible subset of Xray-core v26.11.9 used by integration tests.
+// https://github.com/XTLS/Xray-core/blob/v26.11.9/app/router/command/command.proto
+message RoutingContext {
+  string inbound_tag = 1;
+  repeated bytes target_ips = 4;
+  uint32 target_port = 6;
+  string target_domain = 7;
+  string user = 9;
+  string outbound_tag = 12;
+}
+message TestRouteRequest {
+  RoutingContext routing_context = 1;
+  repeated string field_selectors = 2;
+  bool publish_result = 3;
+}
+message ListRuleRequest {}
+message ListRuleItem {
+  string tag = 1;
+  string rule_tag = 2;
+}
+message ListRuleResponse {
+  repeated ListRuleItem rules = 1;
+}
+service RoutingService {
+  rpc TestRoute(TestRouteRequest) returns (RoutingContext);
+  rpc ListRule(ListRuleRequest) returns (ListRuleResponse);
+}

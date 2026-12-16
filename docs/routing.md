@@ -43,7 +43,6 @@ directory: its configs and journal contain credentials.
 ## Test commands
 
 ```sh
-bash tests/routing-spike/run.sh
 cd management-app/backend
 dotnet test OutlineManager.slnx
 cd ../frontend
@@ -56,7 +55,7 @@ pnpm exec playwright install chromium
 pnpm test
 ```
 
-Run the last command against the configured test backend. Test the full matrix in
+Run the last command against the configured test backend. See [compatibility tests](routing-compatibility.md) for the opt-in real Xray test. Test the full matrix in
 the supplied routing plan, including API scope, missing vs null assignment,
 Default deletion, partial multi-inbound failures, secret rotation, concurrent
 quota enforcement, GeoData no-change/corruption/removal of referenced categories,
