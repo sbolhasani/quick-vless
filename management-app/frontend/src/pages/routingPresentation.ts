@@ -35,8 +35,10 @@ export function presentation(c: RoutingCategory): { label: string; group: Catego
   if (country) return { label: country, group: 'Countries' }
   const label = names[tag] ?? tag.replace(/[-_]/g, ' ').replace(/\b[a-z]/g, ch => ch.toUpperCase())
   if (c.file === 'security.dat' || c.file === 'security-ip.dat' ||
-      /ads|malware|phishing|cryptominer|porn|nsfw|adult|tracker|sanction/.test(tag))
+      /(?:^|[-_])ads(?:$|[-_])|malware|phishing|cryptominer|porn|nsfw|adult|tracker|sanction/.test(tag))
     return { label, group: 'Content & security' }
+  if (/^(?:telegram|twitter|facebook|google|netflix|instagram|whatsapp|youtube|tiktok|github|microsoft|amazon|bing|openai)$/.test(tag))
+    return { label, group: 'Apps & services' }
   if (isIp || c.source === 'Xray Core' || /^(?:category-)?(?:cdn|network|dns|proxy|vpn|speedtest|ntp)|^private$/.test(tag))
     return { label, group: 'Network & protocols' }
   if (/^(?:geo(?:location)?-|tld-)|!/.test(tag)) return { label, group: 'Other categories' }

@@ -16,10 +16,12 @@ function CategoryPicker({ title, items, selected, onChange, disabled }: { title:
   const entries = useMemo(() => items.map(c => ({ ...c, ...presentation(c), detail: categoryDetail(c) }))
     .sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id)), [items])
   const byId = new Map(entries.map(c => [c.id, c]))
+  const availableGroups = groups.filter(g => entries.some(c => c.group === g))
+  const activeGroup = availableGroups.includes(group) ? group : availableGroups[0]
   const needle = query.trim().toLowerCase()
   const visible = entries.filter(c => needle
     ? (c.label + ' ' + c.name + ' ' + c.source + ' ' + c.file + ' ' + c.group).toLowerCase().includes(needle)
-    : c.group === group)
+    : c.group === activeGroup)
   const chosen = new Set(selected)
   return <fieldset className={styles.picker} disabled={disabled}>
     <legend>{title} <span className={styles.count}>{selected.length} selected</span></legend>
@@ -36,9 +38,9 @@ function CategoryPicker({ title, items, selected, onChange, disabled }: { title:
     </div>}
     <input className={ui.input} type="search" aria-label={'Search ' + title} placeholder="Search by name, country or technical tag" value={query} onChange={e => setQuery(e.target.value)} />
     {!needle && <div className={styles.groupTabs} role="group" aria-label={title + ' groups'}>
-      {groups.filter(g => entries.some(c => c.group === g)).map(g => <button type="button" key={g}
-        className={ui.btn + (group === g ? ' ' + styles.activeGroup : '')}
-        aria-pressed={group === g} onClick={() => setGroup(g)}>{g}</button>)}
+      {availableGroups.map(g => <button type="button" key={g}
+        className={ui.btn + (activeGroup === g ? ' ' + styles.activeGroup : '')}
+        aria-pressed={activeGroup === g} onClick={() => setGroup(g)}>{g}</button>)}
     </div>}
     <div className={styles.options}>
       {visible.length === 0 && <p className={ui.muted}>No matching destinations. Try another group or search.</p>}
@@ -75,6 +77,11 @@ export function RoutingPage() {
   }
   const allSelected = draft ? [...draft.destinations.categories, ...draft.destinations.countries] : []
   const destinationCount = allSelected.length + lines(domains).length + lines(ips).length
+  const categoryById = new Map(categories.map(c => [c.id, c]))
+  const summarize = (ids: string[], extra: string[] = []) => {
+    const labels = [...ids.map(id => { const c = categoryById.get(id); return c ? presentation(c).label : id }), ...extra]
+    return labels.slice(0, 5).join(', ') + (labels.length > 5 ? ' and ' + (labels.length - 5) + ' more' : '')
+  }
   function changeDestinations(ids: string[]) {
     setDraft(p => {
       if (!p) return p
@@ -134,8 +141,8 @@ export function RoutingPage() {
             <details className={styles.custom}>
               <summary>Custom domains & IP addresses {lines(domains).length + lines(ips).length > 0 && <span className={styles.count}>{lines(domains).length + lines(ips).length} entered</span>}</summary>
               <div className={styles.customFields}>
-                <label className={ui.field}>Domains (one per line)<textarea rows={3} className={ui.input} placeholder={'example.com\\nexample.org'} disabled={busy} value={domains} onChange={e => setDomains(e.target.value)} /><span className={ui.fieldHint}>Includes subdomains. Enter hostnames, not URLs.</span></label>
-                <label className={ui.field}>IP addresses or CIDR ranges (one per line)<textarea rows={3} className={ui.input} placeholder={'203.0.113.10\\n198.51.100.0/24'} disabled={busy} value={ips} onChange={e => setIps(e.target.value)} /></label>
+                <label className={ui.field}>Domains (one per line)<textarea rows={3} className={ui.input} placeholder={'example.com\nexample.org'} disabled={busy} value={domains} onChange={e => setDomains(e.target.value)} /><span className={ui.fieldHint}>Includes subdomains. Enter hostnames, not URLs.</span></label>
+                <label className={ui.field}>IP addresses or CIDR ranges (one per line)<textarea rows={3} className={ui.input} placeholder={'203.0.113.10\n198.51.100.0/24'} disabled={busy} value={ips} onChange={e => setIps(e.target.value)} /></label>
               </div>
             </details>
             {draft.mode === 'whitelist' && destinationCount === 0 && <p className={ui.alertWarning}>No destinations selected. This policy blocks all traffic.</p>}
@@ -150,7 +157,9 @@ export function RoutingPage() {
             <p>{draft.mode === 'disabled' ? 'Allow all destinations.' : draft.mode === 'blocklist'
               ? 'Block ' + destinationCount + ' selected destination entries; allow everything else.'
               : 'Allow only ' + destinationCount + ' selected destination entries; block everything else.'}</p>
+            {draft.mode !== 'disabled' && destinationCount > 0 && <p>{summarize(allSelected, [...lines(domains), ...lines(ips)])}</p>}
             <p>{draft.always_block.length ? 'Always block ' + draft.always_block.length + ' selected categories, even if allowed above.' : 'No additional always-blocked categories.'}</p>
+            {draft.always_block.length > 0 && <p>{summarize(draft.always_block)}</p>}
           </section>
           {error && <p role="alert" className={ui.alertError}>{error}</p>}
         </div>

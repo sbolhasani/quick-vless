@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { openAs, SUPER_ADMIN } from './helpers'
 
+test.use({ serviceWorkers: 'block' })
+
 const categories = [
   { id: 'xtls:geoip-full:ir', name: 'ir', source: 'XTLS', file: 'geoip-full.dat', country: true },
   { id: 'xtls:geoip-full:in-cn@ctcc', name: 'in-cn@ctcc', source: 'XTLS', file: 'geoip-full.dat', country: true },
