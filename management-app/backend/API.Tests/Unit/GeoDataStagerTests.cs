@@ -20,6 +20,16 @@ public sealed class GeoDataStagerTests
         Assert.Equal(new[] { "spike" }, GeoDataStager.ReadTags(ip, false));
     }
 
+    [Theory]
+    [InlineData("bad:tag")]
+    [InlineData("bad@tag")]
+    [InlineData("bad/tag")]
+    public void RejectsInvalidTag(string code)
+    {
+        using var site = new MemoryStream(GeoDataFixture.Site(code: code));
+        Assert.Throws<InvalidDataException>(() => GeoDataStager.ReadTags(site, true));
+    }
+
     [Fact]
     public void RejectsDuplicateEmptyAndTruncatedEntries()
     {
@@ -46,6 +56,10 @@ public sealed class GeoDataStagerTests
             var (manifest, categories) = await catalog.ReadAsync("ready.json", CancellationToken.None);
             Assert.Equal(5, manifest.Files.Length);
             Assert.Equal(6, categories.Count);
+            var category = categories["chocolate4u:geosite:geolocation-!cn"];
+            Assert.Equal("geolocation-!cn", category.Name);
+            Assert.Equal("ext:routing/" + manifest.Files.Single(f => f.Logical == "geosite.dat").Physical + ":geolocation-!cn",
+                Assert.Single(category.Domains));
             Assert.Equal(5, handler.DataDownloads);
             await stager.StageAsync(CancellationToken.None);
             Assert.Equal(5, handler.DataDownloads);
@@ -95,7 +109,7 @@ public sealed class GeoDataStagerTests
             else
             {
                 var file = Path.GetFileName(path).Replace(".sha256sum", "");
-                data = file is "geosite.dat" or "security.dat" ? GeoDataFixture.Site() : GeoDataFixture.Ip();
+                data = file is "geosite.dat" or "security.dat" ? GeoDataFixture.Site(code: "GEOLOCATION-!CN") : GeoDataFixture.Ip();
                 if (path.EndsWith(".sha256sum"))
                     data = Encoding.ASCII.GetBytes((BadChecksum ? new string('0', 64) : Hash(data)) + "  " + file);
                 else DataDownloads++;

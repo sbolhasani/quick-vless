@@ -76,7 +76,12 @@ public sealed class GeoDataStager(GeoDataCatalog catalog, HttpClient http)
                         throw new InvalidDataException("Chocolate4U checksum mismatch.");
                 }
                 using var data = File.OpenRead(file);
-                var tags = ReadTags(data, name is "geosite.dat" or "security.dat");
+                string[] tags;
+                try { tags = ReadTags(data, name is "geosite.dat" or "security.dat"); }
+                catch (InvalidDataException ex)
+                {
+                    throw new InvalidDataException($"Invalid GeoData catalog in {name}: {ex.Message}", ex);
+                }
                 entries.Add(new(name, country ? "XTLS" : "Chocolate4U", country ? tag : commit, hash, size, tags, ""));
             }
 
@@ -136,9 +141,11 @@ public sealed class GeoDataStager(GeoDataCatalog catalog, HttpClient http)
                 count = entry.Cidr.Count;
             }
             code = code.ToLowerInvariant();
-            if (code.Length is 0 or > 256 || !Regex.IsMatch(code, @"\A[a-z0-9_.-]+\z") ||
-                count == 0 || !tags.Add(code) || tags.Count > 20000)
-                throw new InvalidDataException("Invalid, duplicate or empty DAT entry.");
+            if (!GeoDataCatalog.IsValidTag(code))
+                throw new InvalidDataException("Invalid DAT entry tag (length " + code.Length + ").");
+            if (count == 0) throw new InvalidDataException($"Empty DAT entry: {code}.");
+            if (!tags.Add(code)) throw new InvalidDataException($"Duplicate DAT entry: {code}.");
+            if (tags.Count > 20000) throw new InvalidDataException("Too many DAT entries.");
         }
         if (tags.Count == 0) throw new InvalidDataException("Empty DAT catalog.");
         return tags.ToArray();
