@@ -141,8 +141,8 @@ public sealed class GeoDataStager(GeoDataCatalog catalog, HttpClient http)
                 count = entry.Cidr.Count;
             }
             code = code.ToLowerInvariant();
-            if (!GeoDataCatalog.IsValidTag(code))
-                throw new InvalidDataException("Invalid DAT entry tag (length " + code.Length + ").");
+            if (!GeoDataCatalog.IsValidTag(code, domains))
+                throw new InvalidDataException($"Invalid DAT entry tag (length {code.Length}): {JsonSerializer.Serialize(code[..Math.Min(code.Length, 256)])}.");
             if (count == 0) throw new InvalidDataException($"Empty DAT entry: {code}.");
             if (!tags.Add(code)) throw new InvalidDataException($"Duplicate DAT entry: {code}.");
             if (tags.Count > 20000) throw new InvalidDataException("Too many DAT entries.");

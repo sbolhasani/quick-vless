@@ -36,7 +36,7 @@ public sealed class GeoDataCatalog(IConfiguration configuration)
                 throw new InvalidDataException("GeoData file verification failed.");
             foreach (var tag in file.Tags)
             {
-                if (!IsValidTag(tag))
+                if (!IsValidTag(tag, domain))
                     throw new InvalidDataException("Invalid GeoData category tag.");
                 var id = source.ToLowerInvariant() + ":" + Path.GetFileNameWithoutExtension(file.Logical) + ":" + tag;
                 var match = "ext:routing/" + file.Physical + ":" + tag;
@@ -47,9 +47,10 @@ public sealed class GeoDataCatalog(IConfiguration configuration)
         return (manifest, categories);
     }
 
-    // Upstream geosite codes include names such as geolocation-!cn.
-    internal static bool IsValidTag(string? tag) => tag is { Length: > 0 and <= 256 } &&
-        tag.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.' or '!');
+    // GeoSite codes include geolocation-!cn; GeoIP codes include in-cn@ctcc.
+    // In GeoSite expressions @ introduces an attribute, not a literal tag.
+    internal static bool IsValidTag(string? tag, bool domains) => tag is { Length: > 0 and <= 256 } &&
+        tag.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.' or '!' || (!domains && c == '@'));
 
     private static bool Hex(string? value) => value is { Length: 64 } && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 }

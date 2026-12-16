@@ -56,6 +56,10 @@ public sealed class GeoDataStagerTests
             var (manifest, categories) = await catalog.ReadAsync("ready.json", CancellationToken.None);
             Assert.Equal(5, manifest.Files.Length);
             Assert.Equal(6, categories.Count);
+            var ipCategory = categories["xtls:geoip-full:in-cn@ctcc"];
+            Assert.Equal("in-cn@ctcc", ipCategory.Name);
+            Assert.Equal("ext:routing/" + manifest.Files.Single(f => f.Logical == "geoip-full.dat").Physical + ":in-cn@ctcc",
+                Assert.Single(ipCategory.Ips));
             var category = categories["chocolate4u:geosite:geolocation-!cn"];
             Assert.Equal("geolocation-!cn", category.Name);
             Assert.Equal("ext:routing/" + manifest.Files.Single(f => f.Logical == "geosite.dat").Physical + ":geolocation-!cn",
@@ -103,13 +107,14 @@ public sealed class GeoDataStagerTests
                 data = JsonSerializer.SerializeToUtf8Bytes(new { commit = new { sha = new string('a', 40) } });
             else if (path.EndsWith("/releases/latest"))
             {
-                var ip = GeoDataFixture.Ip();
+                var ip = GeoDataFixture.Ip(code: "IN-CN@CTCC");
                 data = JsonSerializer.SerializeToUtf8Bytes(new { tag_name = "fixture", assets = new[] { new { name = "geoip-full.dat", digest = "sha256:" + Hash(ip), size = ip.Length } } });
             }
             else
             {
                 var file = Path.GetFileName(path).Replace(".sha256sum", "");
-                data = file is "geosite.dat" or "security.dat" ? GeoDataFixture.Site(code: "GEOLOCATION-!CN") : GeoDataFixture.Ip();
+                data = file is "geosite.dat" or "security.dat" ? GeoDataFixture.Site(code: "GEOLOCATION-!CN") :
+                    file == "geoip-full.dat" ? GeoDataFixture.Ip(code: "IN-CN@CTCC") : GeoDataFixture.Ip();
                 if (path.EndsWith(".sha256sum"))
                     data = Encoding.ASCII.GetBytes((BadChecksum ? new string('0', 64) : Hash(data)) + "  " + file);
                 else DataDownloads++;
