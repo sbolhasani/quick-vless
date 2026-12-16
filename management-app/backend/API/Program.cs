@@ -25,6 +25,12 @@ builder.Services.AddOpenApi();
 
 // Storage
 builder.Services.AddSingleton<UserRepository>();
+builder.Services.AddSingleton<RoutingProfileRepository>();
+builder.Services.AddSingleton<RoutingLiveClient>();
+builder.Services.AddSingleton<GeoDataCatalog>();
+builder.Services.AddHttpClient<GeoDataStager>(client =>
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("easy-xray-geodata"))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddSingleton<AdminRepository>();
 builder.Services.AddSingleton<UsageRepository>();
 builder.Services.AddSingleton<RetiredSecrets>();
@@ -66,7 +72,9 @@ builder.Services.AddSingleton<SettingsRepository>();
 
 // Hosted services
 builder.Services.AddHostedService<XrayConfigSyncService>();
-builder.Services.AddHostedService<MetricsCollectorService>();
+builder.Services.AddSingleton<MetricsCollectorService>();
+builder.Services.AddHostedService<MetricsCollectorService>(sp => sp.GetRequiredService<MetricsCollectorService>());
+builder.Services.AddHostedService<GeoDataUpdateService>();
 builder.Services.AddHostedService<QuotaEnforcerService>();
 
 var app = builder.Build();
@@ -92,6 +100,7 @@ api.MapConfigEndpoints();
 api.MapUsageEndpoints();
 api.MapSettingsEndpoints();
 api.MapXrayEndpoints();
+api.MapRoutingEndpoints();
 
 // SPA fallback
 app.MapFallbackToFile("index.html");

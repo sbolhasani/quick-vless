@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using API.Auth;
 using API.Models;
 using API.Services.Xray;
@@ -28,6 +29,8 @@ public static class UsersEndpoints
             XrayRuntime xray,
             ILogger<Log> logger) =>
         {
+            if (!xray.RoutingRequested && req.RoutingProfileId is not null)
+                return Results.Json(new { error = "Routing assignment is not available until runtime integration is complete." }, statusCode: 503);
             var user = new User
             {
                 Id = Guid.NewGuid().ToString(),
@@ -38,7 +41,14 @@ public static class UsersEndpoints
                 SingleConnection = req.SingleConnection,
                 Enabled = req.Enabled,
                 CreatedBy = me.GetUsername(),
+                RoutingProfileId = req.RoutingProfileId,
             };
+            if (xray.RoutingRequested)
+                return await RoutingMutation(async () =>
+                {
+                    await xray.MutateRoutingUsersAsync(all => { all.Add(user); return user; });
+                    return Results.Created($"/users/{user.Id}", user);
+                });
             await repo.AddAsync(user);
             await xray.UserAddedAsync(user);
             logger.LogInformation("POST /users — {Admin} created user {Name} id={Id} enabled={Enabled}",
@@ -62,6 +72,31 @@ public static class UsersEndpoints
                 return Results.NotFound();
             }
 
+            if (req.RoutingProfileId.ValueKind != JsonValueKind.Undefined &&
+                req.RoutingProfileId.ValueKind != JsonValueKind.Null &&
+                req.RoutingProfileId.ValueKind != JsonValueKind.String)
+                return Results.BadRequest(new { error = "Invalid routing profile ID." });
+            if (xray.RoutingRequested)
+                return await RoutingMutation(async () =>
+                {
+                    var updated = await xray.MutateRoutingUsersAsync(all =>
+                    {
+                        var current = all.FirstOrDefault(u => u.Id == id && me.CanSee(u))
+                            ?? throw new KeyNotFoundException();
+                        current.Name = req.Name ?? current.Name;
+                        current.Quota = req.Quota;
+                        current.Expiry = req.Expiry;
+                        current.SingleConnection = req.SingleConnection ?? current.SingleConnection;
+                        current.Enabled = req.Enabled ?? current.Enabled;
+                        if (req.RoutingProfileId.ValueKind != JsonValueKind.Undefined)
+                            current.RoutingProfileId = req.RoutingProfileId.ValueKind == JsonValueKind.Null ? null : req.RoutingProfileId.GetString();
+                        return current;
+                    });
+                    return Results.Ok(updated);
+                });
+            if (req.RoutingProfileId.ValueKind != JsonValueKind.Undefined &&
+                (req.RoutingProfileId.ValueKind != JsonValueKind.Null || existing.RoutingProfileId is not null))
+                return Results.Json(new { error = "Routing assignment is not available until runtime integration is complete." }, statusCode: 503);
             var wasEnabled = existing.Enabled;
             existing.Name = req.Name ?? existing.Name;
             existing.Quota = req.Quota;
@@ -88,6 +123,17 @@ public static class UsersEndpoints
                 logger.LogWarning("DELETE /users/{Id} — not found", id);
                 return Results.NotFound();
             }
+            if (xray.RoutingRequested)
+                return await RoutingMutation(async () =>
+                {
+                    await xray.MutateRoutingUsersAsync(all =>
+                    {
+                        var current = all.FirstOrDefault(u => u.Id == id && me.CanSee(u))
+                            ?? throw new KeyNotFoundException();
+                        return all.Remove(current);
+                    });
+                    return Results.NoContent();
+                });
             await repo.DeleteAsync(id);
             await xray.UserRemovedAsync(user);
             logger.LogInformation("DELETE /users/{Id} — deleted {Name}", id, user.Name);
@@ -95,17 +141,27 @@ public static class UsersEndpoints
         });
     }
 
+    private static async Task<IResult> RoutingMutation(Func<Task<IResult>> action)
+    {
+        try { return await action(); }
+        catch (KeyNotFoundException) { return Results.NotFound(); }
+        catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+        catch (Exception) { return Results.Json(new { error = "User change could not be applied to Xray." }, statusCode: 503); }
+    }
+
     public record CreateUserRequest(
         string Name,
         long? Quota,
         DateOnly? Expiry,
         bool SingleConnection,
-        bool Enabled);
+        bool Enabled,
+        string? RoutingProfileId = null);
 
     public record UpdateUserRequest(
         string? Name,
         long? Quota,
         DateOnly? Expiry,
         bool? SingleConnection,
-        bool? Enabled);
+        bool? Enabled,
+        JsonElement RoutingProfileId = default);
 }

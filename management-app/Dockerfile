@@ -26,7 +26,7 @@ COPY frontend/ ./
 RUN pnpm build
 
 # ── Stage 3: Xray binary — the app checks generated configs with `xray run -test` ──
-FROM teddysun/xray AS xray-src
+FROM teddysun/xray:26.11.9 AS xray-src
 
 # ── Stage 4: Runtime ──────────────────────────────────────────────────────────
 FROM mcr.microsoft.com/dotnet/aspnet:11.0

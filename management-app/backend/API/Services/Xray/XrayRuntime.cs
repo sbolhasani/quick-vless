@@ -16,7 +16,7 @@ public sealed record ActivationResult(
 /// Owns the config Xray runs and every change to it. Profile switches and user changes share one lock,
 /// so a user change is applied either entirely before or entirely after a switch.
 /// </summary>
-public sealed class XrayRuntime(
+public sealed partial class XrayRuntime(
     XrayOptions options,
     XrayProfileCatalog catalog,
     UserRepository users,
@@ -24,7 +24,11 @@ public sealed class XrayRuntime(
     IXrayClient xray,
     IXrayConfigTester tester,
     IXrayRestartMonitor restartMonitor,
-    ILogger<XrayRuntime> logger)
+    ILogger<XrayRuntime> logger,
+    RoutingProfileRepository? routingProfiles = null,
+    RoutingLiveClient? routingLive = null,
+    GeoDataCatalog? geoData = null,
+    MetricsCollectorService? metrics = null)
 {
     private readonly SemaphoreSlim _lock = new(1, 1);
     private int _activating;
@@ -58,6 +62,11 @@ public sealed class XrayRuntime(
         await _lock.WaitAsync(ct);
         try
         {
+            if (RoutingRequested)
+            {
+                await InitializeRoutingLocked(ct);
+                return;
+            }
             if (options.IsProfileMode) await InitializeProfileModeLocked(ct);
             else await InitializeLegacyModeLocked();
 
@@ -82,7 +91,7 @@ public sealed class XrayRuntime(
             await _lock.WaitAsync(ct);
             try
             {
-                return await ActivateLocked(name, ct);
+                return RoutingRequested ? await ActivateRoutingLocked(name, ct) : await ActivateLocked(name, ct);
             }
             finally
             {
@@ -244,6 +253,8 @@ public sealed class XrayRuntime(
         await _lock.WaitAsync();
         try
         {
+            if (RoutingRequested)
+                throw new InvalidOperationException("Routing activation or recovery is pending.");
             // The file first, so a restarting Xray still picks the change up.
             await RewriteClientsLocked();
             await applyToXray();
@@ -314,7 +325,12 @@ public sealed class XrayRuntime(
     private static async Task WriteAtomicAsync(string path, string content)
     {
         var tempPath = path + ".tmp";
-        await File.WriteAllTextAsync(tempPath, content);
+        await using (var stream = File.Create(tempPath))
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes(content);
+            await stream.WriteAsync(bytes);
+            stream.Flush(flushToDisk: true);
+        }
         File.Move(tempPath, path, overwrite: true);
     }
 

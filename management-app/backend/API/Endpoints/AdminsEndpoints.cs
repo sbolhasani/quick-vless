@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using API.Auth;
 using API.Models;
 using API.Storage;
+using API.Services.Xray;
 
 namespace API.Endpoints;
 
@@ -59,6 +60,7 @@ public static partial class AdminsEndpoints
             ClaimsPrincipal me,
             AdminRepository admins,
             UserRepository users,
+            XrayRuntime runtime,
             ILogger<Log> logger) =>
         {
             var admin = await admins.GetByUsernameAsync(username);
@@ -74,7 +76,21 @@ public static partial class AdminsEndpoints
             }
 
             // Hand the admin's VPN users to the super admin so their clients keep working.
-            var reassigned = await users.ReassignOwnerAsync(admin.Username, me.GetUsername());
+            int reassigned;
+            if (runtime.RoutingRequested)
+            {
+                try
+                {
+                    reassigned = await runtime.MutateRoutingUsersAsync(all =>
+                    {
+                        var owned = all.Where(u => string.Equals(u.CreatedBy, admin.Username, StringComparison.OrdinalIgnoreCase)).ToList();
+                        foreach (var user in owned) user.CreatedBy = me.GetUsername();
+                        return owned.Count;
+                    });
+                }
+                catch (Exception) { return Results.StatusCode(503); }
+            }
+            else reassigned = await users.ReassignOwnerAsync(admin.Username, me.GetUsername());
             await admins.DeleteAsync(admin.Username);
             logger.LogInformation("DELETE /admins/{Username} — deleted by {Actor}, {Count} users reassigned",
                 admin.Username, me.GetUsername(), reassigned);

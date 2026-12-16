@@ -10,6 +10,13 @@ public sealed class MetricsCollectorService(
     RetiredSecrets retired,
     ILogger<MetricsCollectorService> logger) : BackgroundService
 {
+    private readonly SemaphoreSlim _collectionLock = new(1, 1);
+
+    public async Task DrainAsync()
+    {
+        await CollectAsync(strict: true);
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var now = DateTime.UtcNow;
@@ -42,11 +49,12 @@ public sealed class MetricsCollectorService(
         }
     }
 
-    private async Task CollectAsync()
+    private async Task CollectAsync(bool strict = false)
     {
+        await _collectionLock.WaitAsync();
         try
         {
-            var stats = await xray.QueryStatsAsync();
+            var stats = await xray.QueryStatsAsync(strict);
             if (stats.Count == 0) return;
 
             var users = await userRepo.GetAllAsync();
@@ -59,9 +67,18 @@ public sealed class MetricsCollectorService(
 
             var date = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
 
-            foreach (var (secret, totalBytes) in stats)
+            var currentIds = users.Select(u => u.Id).ToHashSet(StringComparer.Ordinal);
+            var totals = new Dictionary<string, long>();
+            foreach (var (email, totalBytes) in stats)
             {
-                if (!userById.TryGetValue(secret, out var userId)) continue;
+                string? userId;
+                if (Xray.XrayUserIdentity.TryParse(email, out var identity)) userId = identity.UserId;
+                else if (!userById.TryGetValue(email, out userId)) continue;
+                if (userId is null || !currentIds.Contains(userId)) continue;
+                totals[userId] = totals.GetValueOrDefault(userId) + totalBytes;
+            }
+            foreach (var (userId, totalBytes) in totals)
+            {
                 await usageRepo.AppendAsync(new Models.UsageRecord
                 {
                     UserId = userId,
@@ -77,7 +94,9 @@ public sealed class MetricsCollectorService(
         }
         catch (Exception ex)
         {
+            if (strict) throw;
             logger.LogError(ex, "Metrics collection failed");
         }
+        finally { _collectionLock.Release(); }
     }
 }

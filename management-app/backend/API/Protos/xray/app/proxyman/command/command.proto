@@ -22,6 +22,15 @@ message AlterInboundRequest {
 
 message AlterInboundResponse {}
 
+message GetInboundUserRequest {
+  string tag = 1;
+  string email = 2;
+}
+message GetInboundUserResponse {
+  repeated xray.common.protocol.User users = 1;
+}
+
 service HandlerService {
+  rpc GetInboundUsers(GetInboundUserRequest) returns (GetInboundUserResponse);
   rpc AlterInbound(AlterInboundRequest) returns (AlterInboundResponse);
 }

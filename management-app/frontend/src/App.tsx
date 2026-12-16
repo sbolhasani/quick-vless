@@ -91,6 +91,11 @@ const ProfilesPage = lazyPage(async () => {
   return { default: ProfilesPage }
 })
 
+const RoutingPage = lazyPage(async () => {
+  const { RoutingPage } = await import('@/pages/RoutingPage')
+  return { default: RoutingPage }
+})
+
 export function App() {
   const { isAuthenticated, session, isSuperAdmin, login, logout } = useAuth()
 
@@ -116,6 +121,7 @@ export function App() {
                 <Route path="/users" element={<UsersPage showOwner={isSuperAdmin} />} />
                 <Route path="/usage" element={<UsagePage />} />
                 <Route path="/admins" element={isSuperAdmin ? <AdminsPage /> : <Navigate to="/users" replace />} />
+                <Route path="/routing" element={isSuperAdmin ? <RoutingPage /> : <Navigate to="/users" replace />} />
                 <Route path="/profiles" element={isSuperAdmin ? <ProfilesPage /> : <Navigate to="/users" replace />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />

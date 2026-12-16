@@ -22,8 +22,13 @@ public sealed class UserRepository(IConfiguration config)
     {
         NormalizeOwners(users);
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        await using var stream = File.Create(_path);
-        await JsonSerializer.SerializeAsync(stream, users, _json);
+        var temp = _path + ".tmp";
+        await using (var stream = File.Create(temp))
+        {
+            await JsonSerializer.SerializeAsync(stream, users, _json);
+            stream.Flush(flushToDisk: true);
+        }
+        File.Move(temp, _path, overwrite: true);
     }
 
     public async Task<User?> GetByIdAsync(string id)

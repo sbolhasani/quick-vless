@@ -35,7 +35,24 @@ public static class ConfigEndpoints
                 return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
             }
 
-            if (user.SingleConnection)
+            if (xray.RoutingRequested && !xray.RoutingReady)
+                return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            if (xray.RoutingRequested && user.SingleConnection)
+            {
+                try
+                {
+                    user = await xray.MutateRoutingUsersAsync(all =>
+                    {
+                        var current = all.FirstOrDefault(u => u.Id == userId && u.Enabled)
+                            ?? throw new KeyNotFoundException();
+                        if (current.SingleConnection) current.Secret = Guid.NewGuid().ToString();
+                        return current;
+                    });
+                }
+                catch (KeyNotFoundException) { return Results.NotFound(); }
+                catch (Exception) { return Results.StatusCode(StatusCodes.Status503ServiceUnavailable); }
+            }
+            else if (user.SingleConnection)
             {
                 var oldSecret = user.Secret;
                 user.Secret = Guid.NewGuid().ToString();

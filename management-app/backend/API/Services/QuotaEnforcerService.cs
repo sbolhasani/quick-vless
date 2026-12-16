@@ -48,9 +48,24 @@ public sealed class QuotaEnforcerService(
 
                 if (shouldDisable)
                 {
-                    user.Enabled = false;
-                    await userRepo.UpdateAsync(user);
-                    await runtime.UserUpdatedAsync(user, wasEnabled: true);
+                    if (runtime.RoutingRequested)
+                    {
+                        await runtime.MutateRoutingUsersAsync(all =>
+                        {
+                            var current = all.FirstOrDefault(u => u.Id == user.Id);
+                            if (current is not null && current.Enabled &&
+                                ((current.Expiry.HasValue && today >= current.Expiry.Value) ||
+                                 (current.Quota.HasValue && totals.TryGetValue(current.Id, out var used) && used >= current.Quota.Value)))
+                                current.Enabled = false;
+                            return true;
+                        });
+                    }
+                    else
+                    {
+                        user.Enabled = false;
+                        await userRepo.UpdateAsync(user);
+                        await runtime.UserUpdatedAsync(user, wasEnabled: true);
+                    }
                 }
             }
         }

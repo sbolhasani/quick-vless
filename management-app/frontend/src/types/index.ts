@@ -6,6 +6,7 @@ export interface User {
   expiry: string | null
   single_connection: boolean
   enabled: boolean
+  routing_profile_id?: string | null
   created_by?: string | null
 }
 
@@ -73,3 +74,13 @@ export interface ConfigResponse {
   id: string
   url: string
 }
+
+export interface RoutingOption { id: string; name: string }
+export type RoutingMode = 'disabled' | 'blocklist' | 'whitelist'
+export interface RoutingDestinations { domains: string[]; ips: string[]; countries: string[]; categories: string[] }
+export interface RoutingProfile extends RoutingOption {
+  mode: RoutingMode
+  destinations: RoutingDestinations
+  always_block: string[]
+}
+export interface RoutingCategory extends RoutingOption { source: string; file: string; country: boolean }
